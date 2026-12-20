@@ -1,0 +1,6 @@
+{
+  "name": "TAKA volcano",
+  "description": "Task, SMS reward, referral tracking, wallet, withdrawal, and admin management application.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

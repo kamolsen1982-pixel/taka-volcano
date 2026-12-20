@@ -1,0 +1,599 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Core Helpers ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPhoneId(id) {
+      return id is string && id.size() >= 7 && id.size() <= 20 && id.matches('^[0-9]+$');
+    }
+
+    function isValidRefCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 24 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isRecentTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'akashseno2012@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function expectedWelcomeBonus() {
+      return exists(/databases/$(database)/documents/app_config/settings)
+        ? get(/databases/$(database)/documents/app_config/settings).data.welcomeBonus
+        : 100;
+    }
+
+    function expectedMinWithdrawal() {
+      return exists(/databases/$(database)/documents/app_config/settings)
+        ? get(/databases/$(database)/documents/app_config/settings).data.minWithdrawal
+        : 250;
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // ---------- Validation Blueprints ----------
+    function isValidUser(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+        isOptString(data, 'email', 160) &&
+        data.mobileNumber is string && data.mobileNumber.size() >= 7 && data.mobileNumber.size() <= 20 &&
+        isValidRefCode(data.referralCode) &&
+        isOptString(data, 'referredByCode', 24) &&
+        isOptString(data, 'referredByUid', 128) &&
+        data.role in ['user', 'admin'] &&
+        data.status in ['active', 'suspended'] &&
+        data.whatsappCountryCode is string && data.whatsappCountryCode.size() >= 1 && data.whatsappCountryCode.size() <= 8 &&
+        isOptString(data, 'whatsappNumber', 20) &&
+        data.whatsappStatus in ['disconnected', 'pending_auth', 'active'] &&
+        data.welcomeBonusCredited is bool &&
+        data.firstWithdrawalPaid is bool &&
+        (!('lastSeenAt' in data) || isRecentTimestamp(data.lastSeenAt)) &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidWallet(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.mainBalance is number && data.mainBalance >= 0 &&
+        data.welcomeBonus is number && data.welcomeBonus >= 0 &&
+        data.smsEarnings is number && data.smsEarnings >= 0 &&
+        data.taskEarnings is number && data.taskEarnings >= 0 &&
+        data.referralEarnings is number && data.referralEarnings >= 0 &&
+        data.totalWithdrawn is number && data.totalWithdrawn >= 0 &&
+        data.welcomeBonusClaimed is bool &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidTransaction(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.type in ['welcome_bonus', 'task_reward', 'sms_reward', 'referral_bonus', 'withdrawal', 'adjustment'] &&
+        data.amount is number && data.amount >= 0 && data.amount <= 1000000 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.status in ['pending', 'completed', 'failed', 'rejected'] &&
+        data.referenceId is string && data.referenceId.size() >= 1 && data.referenceId.size() <= 128 &&
+        isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidTask(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.description is string && data.description.size() >= 2 && data.description.size() <= 1000 &&
+        data.category in ['general', 'sms', 'whatsapp', 'social'] &&
+        data.rewardAmount is number && data.rewardAmount >= 0 && data.rewardAmount <= 100000 &&
+        data.instructions is string && data.instructions.size() >= 1 && data.instructions.size() <= 1500 &&
+        data.active is bool &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidTaskSubmission(data) {
+      return data.taskId is string && isValidId(data.taskId) &&
+        data.taskTitle is string && data.taskTitle.size() >= 1 && data.taskTitle.size() <= 120 &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isOptString(data, 'userName', 80) &&
+        data.submissionDetails is string && data.submissionDetails.size() >= 3 && data.submissionDetails.size() <= 1500 &&
+        data.deliveryVerified is bool &&
+        data.rewardAmount is number && data.rewardAmount >= 0 && data.rewardAmount <= 100000 &&
+        data.requestedReward is number && data.requestedReward >= 0 && data.requestedReward <= 100000 &&
+        data.status in ['pending', 'approved', 'failed', 'rejected'] &&
+        isOptString(data, 'adminNote', 500) &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidSmsRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isOptString(data, 'userName', 80) &&
+        data.campaignName is string && data.campaignName.size() >= 2 && data.campaignName.size() <= 120 &&
+        data.recipientCount is int && data.recipientCount >= 1 && data.recipientCount <= 10000 &&
+        data.deliveredCount is int && data.deliveredCount >= 0 && data.deliveredCount <= data.recipientCount &&
+        data.ratePerSms is number && data.ratePerSms >= 0 && data.ratePerSms <= 100 &&
+        data.rewardAmount is number && data.rewardAmount >= 0 && data.rewardAmount <= 1000000 &&
+        data.providerMessageId is string && data.providerMessageId.size() >= 2 && data.providerMessageId.size() <= 128 &&
+        data.consentConfirmed is bool &&
+        data.deliveryVerified is bool &&
+        data.duplicateChecked is bool &&
+        data.status in ['pending', 'approved', 'failed', 'rejected'] &&
+        isOptString(data, 'adminNote', 500) &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidReferral(data) {
+      return data.referredUid is string && data.referredUid.size() >= 1 && data.referredUid.size() <= 128 &&
+        data.referredName is string && data.referredName.size() >= 1 && data.referredName.size() <= 80 &&
+        data.referrerId is string && data.referrerId.size() >= 1 && data.referrerId.size() <= 128 &&
+        isValidRefCode(data.referralCode) &&
+        data.status in ['pending', 'eligible', 'rejected'] &&
+        data.bonusAmount is number && data.bonusAmount >= 0 && data.bonusAmount <= 10000 &&
+        data.bonusCredited is bool &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidWithdrawal(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isOptString(data, 'userName', 80) &&
+        data.method == 'nagad' &&
+        data.accountNumber is string && data.accountNumber.size() >= 10 && data.accountNumber.size() <= 16 &&
+        data.amount is number && data.amount > 0 && data.amount <= 500000 &&
+        data.status in ['pending', 'approved', 'rejected', 'paid'] &&
+        isOptString(data, 'paymentReference', 120) &&
+        isOptString(data, 'adminNote', 500) &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidAnnouncement(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.message is string && data.message.size() >= 2 && data.message.size() <= 500 &&
+        data.active is bool &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+        data.type is string && data.type.size() >= 1 && data.type.size() <= 60 &&
+        data.read is bool &&
+        isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidAdminLog(data) {
+      return data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+        isOptString(data, 'adminEmail', 160) &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 120 &&
+        data.targetPath is string && data.targetPath.size() >= 1 && data.targetPath.size() <= 200 &&
+        data.details is string && data.details.size() >= 1 && data.details.size() <= 500 &&
+        isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidAppConfig(data) {
+      return data.welcomeBonus is number && data.welcomeBonus >= 0 && data.welcomeBonus <= 5000 &&
+        data.referralBonus is number && data.referralBonus >= 0 && data.referralBonus <= 5000 &&
+        data.smsRewardRate is number && data.smsRewardRate >= 0 && data.smsRewardRate <= 100 &&
+        data.minWithdrawal is number && data.minWithdrawal >= 1 && data.minWithdrawal <= 100000 &&
+        data.apkVersion is string && data.apkVersion.size() >= 1 && data.apkVersion.size() <= 40 &&
+        data.apkSize is string && data.apkSize.size() >= 1 && data.apkSize.size() <= 40 &&
+        data.apkDownloadUrl is string && data.apkDownloadUrl.size() <= 500 &&
+        data.apkSha256 is string && data.apkSha256.size() <= 128 &&
+        data.apkReleaseNotes is string && data.apkReleaseNotes.size() <= 1000 &&
+        (!('lifetimeShareEnabled' in data) || data.lifetimeShareEnabled is bool) &&
+        (!('whatsappTaskReward' in data) || (data.whatsappTaskReward is number && data.whatsappTaskReward >= 0 && data.whatsappTaskReward <= 10000)) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidReferralReward(data) {
+      return data.referrerId is string && data.referrerId.size() >= 1 && data.referrerId.size() <= 128 &&
+        data.referredUid is string && data.referredUid.size() >= 1 && data.referredUid.size() <= 128 &&
+        data.referredName is string && data.referredName.size() >= 1 && data.referredName.size() <= 80 &&
+        data.bonusAmount is number && data.bonusAmount > 0 && data.bonusAmount <= 10000 &&
+        data.withdrawalId is string && isValidId(data.withdrawalId) &&
+        data.status in ['credited', 'reversed'] &&
+        isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidUserCredential(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.passwordHash is string && data.passwordHash.size() >= 20 && data.passwordHash.size() <= 200 &&
+        data.passwordSalt is string && data.passwordSalt.size() >= 12 && data.passwordSalt.size() <= 128 &&
+        data.passwordIterations is int && data.passwordIterations >= 10000 && data.passwordIterations <= 500000 &&
+        data.mobileVerified is bool &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidWhatsAppRequest(data) {
+      return data.request_id is string && isValidId(data.request_id) &&
+        data.user_id is string && data.user_id.size() >= 1 && data.user_id.size() <= 128 &&
+        data.user_name is string && data.user_name.size() >= 1 && data.user_name.size() <= 80 &&
+        data.registered_mobile is string && data.registered_mobile.size() >= 7 && data.registered_mobile.size() <= 20 &&
+        data.whatsapp_number is string && data.whatsapp_number.size() >= 8 && data.whatsapp_number.size() <= 24 &&
+        data.country_code is string && data.country_code.size() >= 1 && data.country_code.size() <= 8 &&
+        data.request_status in ['request_submitted', 'pending_approval', 'code_available', 'waiting_for_connection', 'active', 'failed', 'rejected', 'disabled'] &&
+        data.verified_connection_status in ['unverified', 'waiting_for_connection', 'active', 'failed', 'rejected', 'disabled'] &&
+        isOptString(data, 'admin_note', 500) &&
+        isRecentTimestamp(data.created_at) &&
+        isRecentTimestamp(data.updated_at);
+    }
+
+    // ---------- Collections ----------
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && (isOwner(uid) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    match /user_credentials/{userId} {
+      // Strictly owner-only: neither other users nor admins can read/write password hashes
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserCredential(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().mobileVerified == false;
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserCredential(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().mobileVerified == existing().mobileVerified;
+      allow delete: if false;
+    }
+
+    match /whatsapp_connection_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (
+        existing().user_id == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.user_id == request.auth.uid || isAdmin()
+      );
+      allow create: if isSignedIn() &&
+        isValidId(requestId) &&
+        isValidWhatsAppRequest(incoming()) &&
+        incoming().request_id == requestId &&
+        incoming().user_id == request.auth.uid &&
+        incoming().request_status in ['request_submitted', 'pending_approval'] &&
+        incoming().verified_connection_status == 'unverified' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+      allow update: if isAdmin() &&
+        isValidId(requestId) &&
+        isValidWhatsAppRequest(incoming()) &&
+        incoming().request_id == existing().request_id &&
+        incoming().user_id == existing().user_id &&
+        incoming().user_name == existing().user_name &&
+        incoming().registered_mobile == existing().registered_mobile &&
+        incoming().whatsapp_number == existing().whatsapp_number &&
+        incoming().country_code == existing().country_code &&
+        incoming().created_at == existing().created_at &&
+        // Admin approval cannot fabricate pairing codes or mark unverified sessions Active
+        incoming().request_status in ['pending_approval', 'waiting_for_connection', 'failed', 'rejected', 'disabled'] &&
+        incoming().verified_connection_status in ['unverified', 'waiting_for_connection', 'failed', 'rejected', 'disabled'] &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['request_status', 'verified_connection_status', 'admin_note', 'updated_at']);
+      allow delete: if false;
+
+      match /private/{docId} {
+        // Strictly private to the owning user; admins cannot read pairing codes or private credentials.
+        // Client writes are denied so only the official WhatsApp linking backend can deliver genuine codes.
+        allow get: if isSignedIn() &&
+          isValidId(requestId) &&
+          docId == 'linking' &&
+          get(/databases/$(database)/documents/whatsapp_connection_requests/$(requestId)).data.user_id == request.auth.uid;
+        allow list, create, update, delete: if false;
+      }
+    }
+
+    match /app_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(configId) && isValidAppConfig(incoming());
+      allow delete: if false;
+    }
+
+    match /referral_codes/{code} {
+      allow get: if isSignedIn() && isValidRefCode(code);
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidRefCode(code) &&
+        incoming().keys().hasAll(['userId', 'code', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'code', 'createdAt']) &&
+        incoming().userId == request.auth.uid &&
+        incoming().code == code &&
+        isRecentTimestamp(incoming().createdAt);
+      allow update, delete: if false;
+    }
+
+    match /phone_registry/{phone} {
+      allow get: if isSignedIn() && isValidPhoneId(phone);
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidPhoneId(phone) &&
+        incoming().keys().hasAll(['userId', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'createdAt']) &&
+        incoming().userId == request.auth.uid &&
+        isRecentTimestamp(incoming().createdAt);
+      allow update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUser(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().role == 'user' &&
+        incoming().status == 'active' &&
+        incoming().welcomeBonusCredited == true &&
+        incoming().firstWithdrawalPaid == false &&
+        incoming().whatsappStatus == 'disconnected';
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUser(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (isAdmin() && incoming().whatsappStatus != 'active') ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().status == existing().status &&
+            incoming().welcomeBonusCredited == existing().welcomeBonusCredited &&
+            incoming().firstWithdrawalPaid == existing().firstWithdrawalPaid &&
+            incoming().referralCode == existing().referralCode &&
+            incoming().whatsappStatus != 'active' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'whatsappCountryCode', 'whatsappNumber', 'whatsappStatus', 'lastSeenAt', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /wallets/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidWallet(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().welcomeBonusClaimed == true &&
+        incoming().smsEarnings == 0 &&
+        incoming().taskEarnings == 0 &&
+        incoming().referralEarnings == 0 &&
+        incoming().totalWithdrawn == 0 &&
+        incoming().mainBalance == expectedWelcomeBonus() &&
+        incoming().welcomeBonus == expectedWelcomeBonus() &&
+        existsAfter(/databases/$(database)/documents/transactions/$('welcome_' + userId));
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidWallet(incoming()) &&
+        isAdmin() &&
+        incoming().userId == existing().userId;
+      allow delete: if false;
+    }
+
+    match /transactions/{txId} {
+      allow get: if isSignedIn() && isValidId(txId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(txId) &&
+        isValidTransaction(incoming()) &&
+        (
+          isAdmin() ||
+          (
+            txId == 'welcome_' + request.auth.uid &&
+            incoming().userId == request.auth.uid &&
+            incoming().type == 'welcome_bonus' &&
+            incoming().status == 'completed' &&
+            incoming().amount == expectedWelcomeBonus()
+          )
+        );
+      allow update, delete: if false;
+    }
+
+    match /tasks/{taskId} {
+      allow get: if isSignedIn() && isValidId(taskId) && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+      allow create: if isAdmin() && isValidId(taskId) && isValidTask(incoming());
+      allow update: if isAdmin() && isValidId(taskId) && isValidTask(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(taskId);
+    }
+
+    match /task_submissions/{submissionId} {
+      allow get: if isSignedIn() && isValidId(submissionId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(submissionId) &&
+        isValidTaskSubmission(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().deliveryVerified == false &&
+        incoming().rewardAmount == 0 &&
+        exists(/databases/$(database)/documents/tasks/$(incoming().taskId)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+      allow update: if isAdmin() &&
+        isValidId(submissionId) &&
+        isValidTaskSubmission(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().taskId == existing().taskId &&
+        incoming().createdAt == existing().createdAt &&
+        existing().status == 'pending';
+      allow delete: if false;
+    }
+
+    match /sms_records/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(recordId) &&
+        isValidSmsRecord(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().consentConfirmed == true &&
+        incoming().deliveryVerified == false &&
+        incoming().duplicateChecked == false &&
+        incoming().rewardAmount == 0 &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+      allow update: if isAdmin() &&
+        isValidId(recordId) &&
+        isValidSmsRecord(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().providerMessageId == existing().providerMessageId &&
+        incoming().createdAt == existing().createdAt &&
+        existing().status == 'pending';
+      allow delete: if false;
+    }
+
+    match /referrals/{referredUid} {
+      allow get: if isSignedIn() && isValidId(referredUid) && (
+        referredUid == request.auth.uid ||
+        existing().referrerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.referrerId == request.auth.uid ||
+        resource.data.referredUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isSignedIn() &&
+        isValidId(referredUid) &&
+        isOwner(referredUid) &&
+        isValidReferral(incoming()) &&
+        incoming().referredUid == request.auth.uid &&
+        incoming().referrerId != request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().bonusAmount == 0 &&
+        incoming().bonusCredited == false &&
+        exists(/databases/$(database)/documents/referral_codes/$(incoming().referralCode)) &&
+        get(/databases/$(database)/documents/referral_codes/$(incoming().referralCode)).data.userId == incoming().referrerId;
+      allow update: if isAdmin() &&
+        isValidId(referredUid) &&
+        isValidReferral(incoming()) &&
+        incoming().referredUid == existing().referredUid &&
+        incoming().referrerId == existing().referrerId &&
+        incoming().createdAt == existing().createdAt &&
+        existing().bonusCredited == false;
+      allow delete: if false;
+    }
+
+    match /referral_rewards/{rewardId} {
+      allow get: if isSignedIn() && isValidId(rewardId) && (
+        existing().referrerId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.referrerId == request.auth.uid || isAdmin()
+      );
+      allow create: if isAdmin() &&
+        isValidId(rewardId) &&
+        isValidReferralReward(incoming());
+      allow update, delete: if false;
+    }
+
+    match /withdrawals/{withdrawalId} {
+      allow get: if isSignedIn() && isValidId(withdrawalId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(withdrawalId) &&
+        isValidWithdrawal(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().amount >= expectedMinWithdrawal() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active' &&
+        get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.mainBalance >= incoming().amount;
+      allow update: if isAdmin() &&
+        isValidId(withdrawalId) &&
+        isValidWithdrawal(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().amount == existing().amount &&
+        incoming().method == existing().method &&
+        incoming().accountNumber == existing().accountNumber &&
+        incoming().createdAt == existing().createdAt &&
+        existing().status != 'paid' &&
+        existing().status != 'rejected';
+      allow delete: if false;
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isSignedIn() && isValidId(announcementId) && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+      allow create: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming());
+      allow update: if isAdmin() && isValidId(announcementId) && isValidAnnouncement(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        (
+          isAdmin() ||
+          (
+            notificationId == 'welcome_' + request.auth.uid &&
+            incoming().userId == request.auth.uid &&
+            incoming().type == 'welcome_bonus'
+          ) ||
+          (
+            notificationId.matches('^wa_req_' + request.auth.uid + '_[a-zA-Z0-9_\\-]+$') &&
+            incoming().userId == request.auth.uid &&
+            incoming().type == 'whatsapp_request_submitted'
+          )
+        );
+      allow update: if isSignedIn() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().title == existing().title &&
+        incoming().message == existing().message &&
+        incoming().type == existing().type &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if false;
+    }
+
+    match /admin_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidAdminLog(incoming()) && incoming().adminUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}
