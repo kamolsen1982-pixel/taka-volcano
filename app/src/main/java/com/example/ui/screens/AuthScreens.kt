@@ -105,8 +105,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class AuthScreenMode {
-    LOGIN,
-    REGISTER,
+    CHOICE,
+    GOOGLE_AUTH,
+    MOBILE_REGISTER,
+    MOBILE_LOGIN,
     FORGOT_PASSWORD,
     OTP_VERIFY
 }
@@ -128,7 +130,7 @@ fun AuthLandingScreen(
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
-    var mode by remember { mutableStateOf(AuthScreenMode.LOGIN) }
+    var mode by remember { mutableStateOf(AuthScreenMode.CHOICE) }
     var otpPurpose by remember { mutableStateOf(OtpPurpose.LOGIN) }
 
     // Login state
@@ -165,7 +167,7 @@ fun AuthLandingScreen(
     LaunchedEffect(pendingReferralCode) {
         if (pendingReferralCode.isNotBlank()) {
             regReferral = pendingReferralCode
-            mode = AuthScreenMode.REGISTER
+            mode = AuthScreenMode.MOBILE_REGISTER
         }
     }
 
@@ -176,16 +178,17 @@ fun AuthLandingScreen(
         }
     }
 
-    BackHandler(enabled = mode != AuthScreenMode.LOGIN) {
+    BackHandler(enabled = mode != AuthScreenMode.CHOICE) {
         errorMsg = null
         infoMsg = null
         mode = when (mode) {
             AuthScreenMode.OTP_VERIFY -> when (otpPurpose) {
-                OtpPurpose.REGISTER -> AuthScreenMode.REGISTER
+                OtpPurpose.REGISTER -> AuthScreenMode.MOBILE_REGISTER
                 OtpPurpose.RESET_PASSWORD -> AuthScreenMode.FORGOT_PASSWORD
-                OtpPurpose.LOGIN -> AuthScreenMode.LOGIN
+                OtpPurpose.LOGIN -> AuthScreenMode.MOBILE_LOGIN
             }
-            else -> AuthScreenMode.LOGIN
+            AuthScreenMode.FORGOT_PASSWORD -> AuthScreenMode.MOBILE_LOGIN
+            else -> AuthScreenMode.CHOICE
         }
     }
 
@@ -207,7 +210,7 @@ fun AuthLandingScreen(
                         errorMsg = msg
                         if (msg.contains("already registered", ignoreCase = true)) {
                             Firebase.auth.signOut()
-                            mode = AuthScreenMode.LOGIN
+                            mode = AuthScreenMode.MOBILE_LOGIN
                             loginMobile = regMobile.trim()
                         }
                     }
@@ -218,8 +221,8 @@ fun AuthLandingScreen(
                     if (!hasProfile) {
                         isLoading = false
                         Firebase.auth.signOut()
-                        errorMsg = "No account found for this mobile number. Tap Create New Account to register."
-                        mode = AuthScreenMode.LOGIN
+                        errorMsg = "No account found for this mobile number. Register a new account first."
+                        mode = AuthScreenMode.MOBILE_LOGIN
                         return@launch
                     }
                     val verifyRes = repository.verifyPasswordForCurrentUser(loginPassword)
@@ -229,7 +232,7 @@ fun AuthLandingScreen(
                     }.onFailure { err ->
                         Firebase.auth.signOut()
                         errorMsg = err.message ?: "Incorrect password. Try again or tap Forgot Password."
-                        mode = AuthScreenMode.LOGIN
+                        mode = AuthScreenMode.MOBILE_LOGIN
                     }
                 }
 
@@ -372,7 +375,7 @@ fun AuthLandingScreen(
                 }
             }
 
-            if (pendingReferralCode.isNotBlank() && mode == AuthScreenMode.REGISTER) {
+            if (pendingReferralCode.isNotBlank() && mode == AuthScreenMode.MOBILE_REGISTER) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = StatusSuccessBg,
@@ -399,51 +402,7 @@ fun AuthLandingScreen(
                 }
             }
 
-            if (mode == AuthScreenMode.LOGIN || mode == AuthScreenMode.REGISTER) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(ObsidianSurface)
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Surface(
-                        onClick = { mode = AuthScreenMode.LOGIN; errorMsg = null; infoMsg = null },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (mode == AuthScreenMode.LOGIN) VolcanoPurple else Color.Transparent,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("auth_tab_login")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "LOGIN",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = if (mode == AuthScreenMode.LOGIN) TextWhite else TextMuted
-                            )
-                        }
-                    }
-                    Surface(
-                        onClick = { mode = AuthScreenMode.REGISTER; errorMsg = null; infoMsg = null },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (mode == AuthScreenMode.REGISTER) VolcanoGold else Color.Transparent,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("auth_tab_register")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "REGISTER",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = if (mode == AuthScreenMode.REGISTER) Color(0xFF1A1200) else TextMuted
-                            )
-                        }
-                    }
-                }
-            }
+            // Choice screen displays two completely separate registration buttons without mixing forms
 
             if (!infoMsg.isNullOrBlank()) {
                 InfoNoticeBanner(
@@ -462,75 +421,29 @@ fun AuthLandingScreen(
             }
 
             when (mode) {
-                AuthScreenMode.LOGIN -> {
+                AuthScreenMode.CHOICE -> {
                     TakaCard(
                         containerColor = ObsidianSurface.copy(alpha = 0.95f),
-                        borderColor = VolcanoPurpleBright.copy(alpha = 0.45f)
+                        borderColor = VolcanoPurpleBright.copy(alpha = 0.5f)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Text(
-                                text = "Login with Mobile Number",
+                                text = "Choose Registration Method",
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = TextWhite
                             )
                             Text(
-                                text = "Enter your registered mobile number and your TAKA volcano app password.",
+                                text = "Select how you want to create your TAKA volcano account. Each option opens its own separate page.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextMuted
                             )
 
-                            OutlinedTextField(
-                                value = loginMobile,
-                                onValueChange = { input ->
-                                    loginMobile = input.filter { it.isDigit() || it == '+' }.take(15)
-                                    errorMsg = null
-                                },
-                                label = { Text("Mobile Number (e.g. 017XXXXXXXX)") },
-                                leadingIcon = { Icon(Icons.Filled.Phone, contentDescription = null, tint = VolcanoGold) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                                singleLine = true,
-                                colors = fieldColors,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("login_mobile_input")
-                            )
-
-                            OutlinedTextField(
-                                value = loginPassword,
-                                onValueChange = { loginPassword = it; errorMsg = null },
-                                label = { Text("Password") },
-                                leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, tint = VolcanoPurpleBright) },
-                                trailingIcon = {
-                                    IconButton(onClick = { loginPasswordVisible = !loginPasswordVisible }) {
-                                        Icon(
-                                            imageVector = if (loginPasswordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                            contentDescription = if (loginPasswordVisible) "Hide password" else "Show password",
-                                            tint = TextMuted
-                                        )
-                                    }
-                                },
-                                visualTransformation = if (loginPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                                singleLine = true,
-                                colors = fieldColors,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("login_password_input")
-                            )
-
                             Button(
                                 onClick = {
-                                    when {
-                                        normalizePhoneToE164(loginMobile) == null ->
-                                            errorMsg = "Enter a valid mobile number (e.g. 017XXXXXXXX)."
-                                        loginPassword.isEmpty() ->
-                                            errorMsg = "Enter your app password."
-                                        else -> startOtpVerification(OtpPurpose.LOGIN, loginMobile)
-                                    }
+                                    errorMsg = null
+                                    infoMsg = null
+                                    mode = AuthScreenMode.GOOGLE_AUTH
                                 },
-                                enabled = !isLoading,
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = VolcanoPurple,
@@ -538,21 +451,49 @@ fun AuthLandingScreen(
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(54.dp)
-                                    .testTag("login_submit_button")
+                                    .height(56.dp)
+                                    .testTag("choice_google_button")
                             ) {
-                                if (isLoading) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(22.dp),
-                                        color = TextWhite,
-                                        strokeWidth = 2.dp
-                                    )
-                                } else {
-                                    Text(
-                                        text = "LOGIN",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Filled.Security,
+                                    contentDescription = null,
+                                    tint = VolcanoGold,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "Register with Google",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                )
+                            }
+
+                            Button(
+                                onClick = {
+                                    errorMsg = null
+                                    infoMsg = null
+                                    mode = AuthScreenMode.MOBILE_REGISTER
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = VolcanoGold,
+                                    contentColor = Color(0xFF1A1200)
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(56.dp)
+                                    .testTag("choice_mobile_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Phone,
+                                    contentDescription = null,
+                                    tint = Color(0xFF1A1200),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = "Register with Mobile Number",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                )
                             }
 
                             Row(
@@ -561,89 +502,20 @@ fun AuthLandingScreen(
                             ) {
                                 TextButton(
                                     onClick = {
-                                        resetMobile = loginMobile
                                         errorMsg = null
                                         infoMsg = null
-                                        mode = AuthScreenMode.FORGOT_PASSWORD
+                                        mode = AuthScreenMode.MOBILE_LOGIN
                                     },
-                                    modifier = Modifier.testTag("forgot_password_button")
+                                    modifier = Modifier.testTag("choice_login_link")
                                 ) {
-                                    Text("Forgot Password?", color = VolcanoGold, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        text = "Already have an account? Login",
+                                        color = VolcanoPurpleBright,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
                                 }
-                            }
-
-                            OutlinedButton(
-                                onClick = {
-                                    errorMsg = null
-                                    infoMsg = null
-                                    mode = AuthScreenMode.REGISTER
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, VolcanoGold.copy(alpha = 0.7f)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(50.dp)
-                                    .testTag("create_new_account_button")
-                            ) {
-                                Text("Create New Account (No Gmail)", color = VolcanoGold, fontWeight = FontWeight.Bold)
                             }
                         }
-                    }
-
-                    // OR divider + real Google Sign-In option (Gmail)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = BorderViolet.copy(alpha = 0.6f))
-                        Text("OR", style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = BorderViolet.copy(alpha = 0.6f))
-                    }
-
-                    Button(
-                        onClick = {
-                            errorMsg = null
-                            infoMsg = null
-                            isLoading = true
-                            onGoogleSignInClicked(
-                                context = context,
-                                credentialManager = credentialManager,
-                                scope = scope,
-                                forceAccountPicker = true,
-                                onAuthSuccess = {
-                                    isLoading = false
-                                    onAuthCompleted(true, "Signed in with Google!")
-                                },
-                                onAuthError = { msg ->
-                                    isLoading = false
-                                    errorMsg = msg
-                                },
-                                onAuthCancelled = {
-                                    isLoading = false
-                                }
-                            )
-                        },
-                        enabled = !isLoading,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = SurfaceElevated,
-                            contentColor = TextWhite
-                        ),
-                        border = BorderStroke(1.dp, VolcanoPurpleBright.copy(alpha = 0.65f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("google_sign_in_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Security,
-                            contentDescription = null,
-                            tint = VolcanoGold,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Continue with Google (Gmail)", fontWeight = FontWeight.SemiBold)
                     }
 
                     TakaCard(
@@ -673,7 +545,7 @@ fun AuthLandingScreen(
                                     color = VolcanoGold
                                 )
                                 Text(
-                                    text = "Register with your Name, SMS-verified Mobile Number & your own password.",
+                                    text = "One-time bonus credited after completing registration.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextMuted
                                 )
@@ -682,23 +554,23 @@ fun AuthLandingScreen(
                     }
                 }
 
-                AuthScreenMode.REGISTER -> {
-                    // Option 1: Separate Google (Gmail) Registration — visible above the keyboard, no SMS OTP needed
+                AuthScreenMode.GOOGLE_AUTH -> {
                     TakaCard(
                         containerColor = ObsidianSurface.copy(alpha = 0.95f),
                         borderColor = VolcanoPurpleBright.copy(alpha = 0.55f)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Text(
-                                text = "Option 1: Register with Google (Gmail)",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                text = "Google Registration & Login",
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = TextWhite
                             )
                             Text(
-                                text = "Fast registration with your Gmail account. No SMS OTP required.",
+                                text = "Use your Google (Gmail) account to register or sign in immediately. No SMS OTP is required for Google accounts.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextMuted
                             )
+
                             Button(
                                 onClick = {
                                     errorMsg = null
@@ -730,44 +602,59 @@ fun AuthLandingScreen(
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(52.dp)
-                                    .testTag("register_google_sign_in_button")
+                                    .height(54.dp)
+                                    .testTag("google_sign_in_button")
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Security,
-                                    contentDescription = null,
-                                    tint = VolcanoGold,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Register with Google (Gmail)", fontWeight = FontWeight.Bold)
+                                if (isLoading) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(22.dp),
+                                        color = TextWhite,
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Filled.Security,
+                                        contentDescription = null,
+                                        tint = VolcanoGold,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Continue with Google", fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    errorMsg = null
+                                    infoMsg = null
+                                    mode = AuthScreenMode.CHOICE
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, BorderViolet),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("google_back_to_choice_button")
+                            ) {
+                                Text("Back to Options", color = TextMuted)
                             }
                         }
                     }
+                }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = BorderViolet.copy(alpha = 0.6f))
-                        Text("OR", style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = BorderViolet.copy(alpha = 0.6f))
-                    }
-
-                    // Option 2: Separate Name + Mobile Number + Password Registration — no Gmail required
+                AuthScreenMode.MOBILE_REGISTER -> {
                     TakaCard(
                         containerColor = ObsidianSurface.copy(alpha = 0.95f),
-                        borderColor = VolcanoGold.copy(alpha = 0.5f)
+                        borderColor = VolcanoGold.copy(alpha = 0.55f)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(
-                                text = "Option 2: Name, Mobile & Password",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                text = "Mobile Number Registration",
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = TextWhite
                             )
                             Text(
-                                text = "No Gmail required. Verifies your mobile number via SMS OTP.",
+                                text = "No Gmail required. Connects securely to your Firebase account via SMS verification.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextMuted
                             )
@@ -850,26 +737,21 @@ fun AuthLandingScreen(
                                     .testTag("register_confirm_password_input")
                             )
 
-                            OutlinedTextField(
-                                value = regReferral,
-                                onValueChange = {
-                                    regReferral = it.uppercase().filter(Char::isLetterOrDigit).take(16)
-                                },
-                                label = {
-                                    Text(
-                                        if (pendingReferralCode.isNotBlank()) "Referral Code (Auto-Captured)"
-                                        else "Optional Referral Code"
-                                    )
-                                },
-                                leadingIcon = { Icon(Icons.Filled.CardGiftcard, contentDescription = null, tint = VolcanoGold) },
-                                readOnly = pendingReferralCode.isNotBlank(),
-                                singleLine = true,
-                                colors = fieldColors,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("register_referral_input")
-                            )
+                            if (pendingReferralCode.isNotBlank()) {
+                                OutlinedTextField(
+                                    value = regReferral,
+                                    onValueChange = { },
+                                    label = { Text("Referral Code (Auto-Captured)") },
+                                    leadingIcon = { Icon(Icons.Filled.CardGiftcard, contentDescription = null, tint = VolcanoGold) },
+                                    readOnly = true,
+                                    singleLine = true,
+                                    colors = fieldColors,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("register_referral_input")
+                                )
+                            }
 
                             Button(
                                 onClick = {
@@ -921,10 +803,137 @@ fun AuthLandingScreen(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.Center
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                TextButton(onClick = { mode = AuthScreenMode.LOGIN; errorMsg = null; infoMsg = null }) {
-                                    Text("Already have an account? Login", color = VolcanoPurpleBright)
+                                TextButton(onClick = { mode = AuthScreenMode.CHOICE; errorMsg = null; infoMsg = null }) {
+                                    Text("Back to Options", color = TextMuted)
+                                }
+                                TextButton(onClick = { mode = AuthScreenMode.MOBILE_LOGIN; errorMsg = null; infoMsg = null }) {
+                                    Text("Login", color = VolcanoPurpleBright, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                AuthScreenMode.MOBILE_LOGIN -> {
+                    TakaCard(
+                        containerColor = ObsidianSurface.copy(alpha = 0.95f),
+                        borderColor = VolcanoPurpleBright.copy(alpha = 0.45f)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                text = "Login with Mobile Number",
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = TextWhite
+                            )
+                            Text(
+                                text = "Enter your registered mobile number and your TAKA volcano password.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextMuted
+                            )
+
+                            OutlinedTextField(
+                                value = loginMobile,
+                                onValueChange = { input ->
+                                    loginMobile = input.filter { it.isDigit() || it == '+' }.take(15)
+                                    errorMsg = null
+                                },
+                                label = { Text("Mobile Number (e.g. 017XXXXXXXX)") },
+                                leadingIcon = { Icon(Icons.Filled.Phone, contentDescription = null, tint = VolcanoGold) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                singleLine = true,
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("login_mobile_input")
+                            )
+
+                            OutlinedTextField(
+                                value = loginPassword,
+                                onValueChange = { loginPassword = it; errorMsg = null },
+                                label = { Text("Password") },
+                                leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, tint = VolcanoPurpleBright) },
+                                trailingIcon = {
+                                    IconButton(onClick = { loginPasswordVisible = !loginPasswordVisible }) {
+                                        Icon(
+                                            imageVector = if (loginPasswordVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                            contentDescription = if (loginPasswordVisible) "Hide password" else "Show password",
+                                            tint = TextMuted
+                                        )
+                                    }
+                                },
+                                visualTransformation = if (loginPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                singleLine = true,
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("login_password_input")
+                            )
+
+                            Button(
+                                onClick = {
+                                    when {
+                                        normalizePhoneToE164(loginMobile) == null ->
+                                            errorMsg = "Enter a valid mobile number (e.g. 017XXXXXXXX)."
+                                        loginPassword.isEmpty() ->
+                                            errorMsg = "Enter your app password."
+                                        else -> startOtpVerification(OtpPurpose.LOGIN, loginMobile)
+                                    }
+                                },
+                                enabled = !isLoading,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = VolcanoPurple,
+                                    contentColor = TextWhite
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .testTag("login_submit_button")
+                            ) {
+                                if (isLoading) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(22.dp),
+                                        color = TextWhite,
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Text(
+                                        text = "LOGIN",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        errorMsg = null
+                                        infoMsg = null
+                                        mode = AuthScreenMode.CHOICE
+                                    }
+                                ) {
+                                    Text("Back to Options", color = TextMuted)
+                                }
+                                TextButton(
+                                    onClick = {
+                                        resetMobile = loginMobile
+                                        errorMsg = null
+                                        infoMsg = null
+                                        mode = AuthScreenMode.FORGOT_PASSWORD
+                                    },
+                                    modifier = Modifier.testTag("forgot_password_button")
+                                ) {
+                                    Text("Forgot Password?", color = VolcanoGold, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -996,7 +1005,7 @@ fun AuthLandingScreen(
                             }
 
                             TextButton(
-                                onClick = { mode = AuthScreenMode.LOGIN; errorMsg = null; infoMsg = null },
+                                onClick = { mode = AuthScreenMode.MOBILE_LOGIN; errorMsg = null; infoMsg = null },
                                 modifier = Modifier.align(Alignment.CenterHorizontally)
                             ) {
                                 Text("Back to Login", color = TextMuted)
@@ -1148,9 +1157,9 @@ fun AuthLandingScreen(
                                         errorMsg = null
                                         infoMsg = null
                                         mode = when (otpPurpose) {
-                                            OtpPurpose.REGISTER -> AuthScreenMode.REGISTER
+                                            OtpPurpose.REGISTER -> AuthScreenMode.MOBILE_REGISTER
                                             OtpPurpose.RESET_PASSWORD -> AuthScreenMode.FORGOT_PASSWORD
-                                            OtpPurpose.LOGIN -> AuthScreenMode.LOGIN
+                                            OtpPurpose.LOGIN -> AuthScreenMode.MOBILE_LOGIN
                                         }
                                     }
                                 ) {
