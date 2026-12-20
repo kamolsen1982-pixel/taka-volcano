@@ -340,7 +340,7 @@ fun AdminAnnouncementsSection(
                             directTarget = u
                         }) {
                             Text(u.fullName.ifBlank { "Member" }, style = MaterialTheme.typography.titleSmall, color = TextWhite)
-                            Text("${u.mobileNumber} • ${u.email}", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                            Text("${u.mobileNumber} • ID: ${u.userId.take(12)}", style = MaterialTheme.typography.labelSmall, color = TextMuted)
                         }
                     }
                 }
@@ -354,7 +354,7 @@ fun AdminAnnouncementsSection(
     directTarget?.let { u ->
         SendDirectNoticeDialog(
             recipientName = u.fullName.ifBlank { "Member" },
-            recipientSub = "${u.mobileNumber} • ${u.email}",
+            recipientSub = "${u.mobileNumber} • ID: ${u.userId.take(12)}",
             isBusy = isBusy,
             onDismiss = { directTarget = null },
             onSend = { title, message ->

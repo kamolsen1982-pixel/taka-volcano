@@ -267,13 +267,19 @@ service cloud.firestore {
         isValidId(userId) &&
         isValidUserCredential(incoming()) &&
         incoming().userId == request.auth.uid &&
-        incoming().mobileVerified == false;
+        (
+          incoming().mobileVerified == false ||
+          (incoming().mobileVerified == true && request.auth.token.phone_number != null)
+        );
       allow update: if isOwner(userId) &&
         isValidId(userId) &&
         isValidUserCredential(incoming()) &&
         incoming().userId == existing().userId &&
         incoming().createdAt == existing().createdAt &&
-        incoming().mobileVerified == existing().mobileVerified;
+        (
+          incoming().mobileVerified == existing().mobileVerified ||
+          (incoming().mobileVerified == true && request.auth.token.phone_number != null)
+        );
       allow delete: if false;
     }
 

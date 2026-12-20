@@ -342,7 +342,7 @@ fun ProfileScreen(
                 CompactActionRow(
                     icon = Icons.Filled.Lock,
                     title = "Lock & Login with Password",
-                    subtitle = "Verify using Full Name or Mobile Number + Password",
+                    subtitle = "Verify using Mobile Number + Password",
                     iconTint = VolcanoPurpleBright,
                     onClick = onLockSession
                 )

@@ -190,10 +190,14 @@ class TakaViewModel(
         _appSessionUnlocked.value = false
     }
 
-    fun verifyAppLogin(identifier: String, password: String, profile: UserProfile) {
+    fun unlockAppSession() {
+        _appSessionUnlocked.value = true
+    }
+
+    fun verifyAppLogin(mobileNumber: String, password: String, profile: UserProfile) {
         viewModelScope.launch {
             _isBusy.value = true
-            val res = repository.verifyAppLogin(identifier, password, profile)
+            val res = repository.verifyAppLogin(mobileNumber, password, profile)
             _isBusy.value = false
             res.onSuccess {
                 _appSessionUnlocked.value = true

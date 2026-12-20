@@ -52,6 +52,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,7 +68,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.example.auth.attemptAutoSignIn
 import com.example.auth.performSignOut
 import com.example.data.AdminRepository
 import com.example.data.TakaRepository
@@ -157,14 +159,17 @@ private fun TakaVolcanoRoot(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
+    val authRepository = remember(context) {
+        val dbId = context.getString(R.string.firestore_database_id)
+        TakaRepository(FirebaseFirestore.getInstance(dbId))
+    }
 
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-    var checkedSilent by remember { mutableStateOf(currentUser != null) }
     var draftFullName by remember { mutableStateOf("") }
     var draftMobileNumber by remember { mutableStateOf("") }
     var draftReferralCode by remember { mutableStateOf("") }
     var draftPassword by remember { mutableStateOf("") }
-    var explicitSignedOut by remember { mutableStateOf(false) }
+    var pendingAuthToast by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(Unit) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
@@ -174,56 +179,32 @@ private fun TakaVolcanoRoot(
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
-    LaunchedEffect(explicitSignedOut) {
-        if (explicitSignedOut) {
-            checkedSilent = true
-            return@LaunchedEffect
-        }
-        if (Firebase.auth.currentUser == null) {
-            attemptAutoSignIn(
-                context = context,
-                credentialManager = credentialManager,
-                scope = scope,
-                onAuthSuccess = {
-                    currentUser = Firebase.auth.currentUser
-                    checkedSilent = true
-                },
-                onUnauthenticated = {
-                    checkedSilent = true
-                }
-            )
-        }
-    }
-
     val user = currentUser
-    if (!checkedSilent && user == null) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(DeepBlack),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator(color = VolcanoGold)
-        }
-    } else if (user == null) {
+    if (user == null) {
         AuthLandingScreen(
+            repository = authRepository,
             pendingReferralCode = capturedReferralCode,
-            onSaveDraft = { name, mobile, ref, password ->
+            onSaveRegistrationDraft = { name, mobile, ref, password ->
                 draftFullName = name
                 draftMobileNumber = mobile
                 draftReferralCode = ref
                 draftPassword = password
             },
-            onAuthSuccess = { currentUser = Firebase.auth.currentUser }
+            onAuthCompleted = { _, message ->
+                pendingAuthToast = message
+                currentUser = Firebase.auth.currentUser
+            }
         )
     } else {
         key(user.uid) {
             AuthenticatedApp(
                 currentUserId = user.uid,
                 defaultDisplayName = draftFullName.ifBlank { user.displayName.orEmpty() },
-                defaultMobileNumber = draftMobileNumber,
+                defaultMobileNumber = user.phoneNumber.orEmpty().ifBlank { draftMobileNumber },
                 defaultPassword = draftPassword,
-                userEmail = user.email.orEmpty(),
+                verifiedEmail = user.email.orEmpty(),
+                initialAuthMessage = pendingAuthToast,
+                onConsumeAuthMessage = { pendingAuthToast = null },
                 capturedReferralCode = capturedReferralCode.ifBlank { draftReferralCode },
                 onReferralConsumed = {
                     draftFullName = ""
@@ -237,7 +218,7 @@ private fun TakaVolcanoRoot(
                     draftMobileNumber = ""
                     draftReferralCode = ""
                     draftPassword = ""
-                    explicitSignedOut = true
+                    pendingAuthToast = null
                     performSignOut(credentialManager, scope) {
                         currentUser = null
                     }
@@ -267,7 +248,9 @@ private fun AuthenticatedApp(
     defaultDisplayName: String,
     defaultMobileNumber: String,
     defaultPassword: String,
-    userEmail: String,
+    verifiedEmail: String,
+    initialAuthMessage: String?,
+    onConsumeAuthMessage: () -> Unit,
     capturedReferralCode: String,
     onReferralConsumed: () -> Unit,
     onSignOut: () -> Unit
@@ -322,6 +305,13 @@ private fun AuthenticatedApp(
 
     fun showToast(message: String) {
         scope.launch { snackbarHostState.showSnackbar(message) }
+    }
+
+    LaunchedEffect(initialAuthMessage) {
+        if (!initialAuthMessage.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(initialAuthMessage)
+            onConsumeAuthMessage()
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -397,9 +387,9 @@ private fun AuthenticatedApp(
             Box(modifier = Modifier.padding(innerPadding)) {
                 CompleteRegistrationScreen(
                     defaultName = defaultDisplayName,
-                    defaultMobile = defaultMobileNumber,
+                    verifiedPhone = defaultMobileNumber,
+                    verifiedEmail = verifiedEmail,
                     defaultPassword = defaultPassword,
-                    email = userEmail,
                     initialReferralCode = capturedReferralCode,
                     welcomeBonusAmount = appConfig.welcomeBonus,
                     isBusy = isBusy,
@@ -408,7 +398,7 @@ private fun AuthenticatedApp(
                             onReferralConsumed()
                         }
                     },
-                    onSignOut = onSignOut
+                    onChangeNumber = onSignOut
                 )
             }
         }
@@ -432,13 +422,13 @@ private fun AuthenticatedApp(
                 AppLoginUnlockScreen(
                     profile = profile,
                     isBusy = isBusy,
-                    onLogin = { identifier, password ->
-                        vm.verifyAppLogin(identifier, password, profile)
+                    onLogin = { mobileNumber, password ->
+                        vm.verifyAppLogin(mobileNumber, password, profile)
                     },
                     onResetPassword = { newPass, onDone ->
                         vm.setOrResetAppPassword(newPass, onDone)
                     },
-                    onSwitchGoogleAccount = onSignOut
+                    onSwitchAccount = onSignOut
                 )
             }
         }
@@ -610,7 +600,9 @@ private fun AuthenticatedApp(
                     onOpenAppDownload = { navController.navigate(Routes.APP_DOWNLOAD) },
                     onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
                     onOpenAdminPanel = { navController.navigate(Routes.ADMIN_PANEL) },
-                    onLogout = onSignOut
+                    onLogout = {
+                        if (hasAppPassword) vm.lockAppSession() else onSignOut()
+                    }
                 )
             }
 
@@ -730,7 +722,8 @@ private fun AuthenticatedApp(
                         onBack = { navController.popBackStack() }
                     )
                 } else {
-                    androidx.compose.foundation.layout.Column(
+                    val ctx = LocalContext.current
+                    Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(DeepBlack)
@@ -745,23 +738,31 @@ private fun AuthenticatedApp(
                         )
                         androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(top = 8.dp))
                         Text(
-                            text = "Signed in as: ${userEmail.ifBlank { "No email" }}\nPlease sign in with the authorized admin Google account to open the Admin Panel.",
+                            text = "Mobile: ${profile.mobileNumber}\nUser ID: ${profile.userId}\n\nTo grant Admin Panel access to this mobile account, add this User ID as a document in Firestore collection 'admins'.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextMuted
                         )
                         androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(top = 16.dp))
                         androidx.compose.material3.Button(
-                            onClick = { vm.refreshAdminStatus() },
+                            onClick = {
+                                val cb = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cb.setPrimaryClip(ClipData.newPlainText("Admin User ID", profile.userId))
+                                showToast("User ID copied!")
+                            },
                             colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                                 containerColor = VolcanoGold,
                                 contentColor = Color(0xFF1A1200)
                             )
                         ) {
-                            Text("Re-check Admin Access")
+                            Text("Copy User ID")
+                        }
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(top = 8.dp))
+                        androidx.compose.material3.OutlinedButton(onClick = { vm.refreshAdminStatus() }) {
+                            Text("Re-check Admin Access", color = TextWhite)
                         }
                         androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(top = 8.dp))
                         androidx.compose.material3.OutlinedButton(onClick = onSignOut) {
-                            Text("Switch Google Account", color = TextWhite)
+                            Text("Switch Account / Admin Login", color = VolcanoGold)
                         }
                         androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(top = 8.dp))
                         androidx.compose.material3.TextButton(onClick = { navController.popBackStack() }) {

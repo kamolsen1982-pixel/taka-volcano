@@ -312,8 +312,9 @@ private fun AdminUsersSection(
         else users.filter {
             it.fullName.contains(query, ignoreCase = true) ||
                 it.mobileNumber.contains(query, ignoreCase = true) ||
-                it.email.contains(query, ignoreCase = true) ||
-                it.referralCode.contains(query, ignoreCase = true)
+                it.userId.contains(query, ignoreCase = true) ||
+                it.referralCode.contains(query, ignoreCase = true) ||
+                it.referredByCode.contains(query, ignoreCase = true)
         }
     }
 
@@ -326,7 +327,7 @@ private fun AdminUsersSection(
                 value = query,
                 onValueChange = { query = it },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = VolcanoPurpleBright) },
-                placeholder = { Text("Search name, phone, email, or code...") },
+                placeholder = { Text("Search name, mobile, user ID, or ref code...") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -337,15 +338,31 @@ private fun AdminUsersSection(
             items(filtered, key = { it.userId.ifBlank { it.id } }) { u ->
                 val w = walletMap[u.userId]
                 val refCount = refCountMap[u.userId] ?: 0
+                val regDate = formatTimestamp(u.createdAt)
+                val referredInfo = if (u.referredByCode.isNotBlank()) "By: ${u.referredByCode}" else "Direct signup"
                 TakaCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(u.fullName.ifBlank { "Member" }, style = MaterialTheme.typography.titleMedium, color = TextWhite)
-                            Text("${u.mobileNumber} • ${u.email}", style = MaterialTheme.typography.labelSmall, color = TextMuted)
                             Text(
-                                text = "Bal: ${formatTaka(w?.mainBalance ?: 0.0)} • WD: ${formatTaka(w?.totalWithdrawn ?: 0.0)} • Refs: $refCount",
+                                text = "Mobile: ${u.mobileNumber}",
                                 style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
                                 color = VolcanoGold
+                            )
+                            Text(
+                                text = "ID: ${u.userId.take(16)}  •  Joined: $regDate",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextMuted
+                            )
+                            Text(
+                                text = "Bal: ${formatTaka(w?.mainBalance ?: 0.0)}  •  WD: ${formatTaka(w?.totalWithdrawn ?: 0.0)}",
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                color = StatusSuccess
+                            )
+                            Text(
+                                text = "Code: ${u.referralCode}  •  $referredInfo  •  Refs: $refCount",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = VolcanoPurpleBright
                             )
                         }
                         StatusPill(u.status)
@@ -392,7 +409,7 @@ private fun AdminUsersSection(
     notifyUser?.let { u ->
         SendDirectNoticeDialog(
             recipientName = u.fullName.ifBlank { "Member" },
-            recipientSub = "${u.mobileNumber} • ${u.email}",
+            recipientSub = "${u.mobileNumber} • ID: ${u.userId.take(12)}",
             isBusy = isBusy,
             onDismiss = { notifyUser = null },
             onSend = { title, message ->

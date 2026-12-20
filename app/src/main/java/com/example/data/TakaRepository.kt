@@ -2,6 +2,10 @@ package com.example.data
 
 import com.example.auth.BOOTSTRAP_ADMIN_EMAIL
 import com.example.auth.PasswordHasher
+import com.example.auth.candidatePhoneRegistryKeys
+import com.example.auth.normalizePhoneToE164
+import com.example.auth.phoneRegistryKey
+import com.example.auth.phonesMatch
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -28,9 +32,11 @@ class TakaRepository(
 
     private fun requireUserId(): String =
         auth.currentUser?.uid
-            ?: throw IllegalStateException("Please sign in with Google to continue.")
+            ?: throw IllegalStateException("Please log in with your mobile number to continue.")
 
     fun currentUserEmail(): String = auth.currentUser?.email.orEmpty()
+
+    fun currentUserPhoneNumber(): String = auth.currentUser?.phoneNumber.orEmpty()
 
     fun isCurrentUserAdmin(): Boolean {
         val user = auth.currentUser ?: return false
@@ -243,27 +249,38 @@ class TakaRepository(
             return Result.failure(e)
         }
         val cleanName = fullName.trim()
-        val normalizedPhone = rawMobile.filter { it.isDigit() }
+        val e164Phone = normalizePhoneToE164(rawMobile)
+        val normalizedPhone = phoneRegistryKey(rawMobile)
         val cleanRefCode = rawReferralCode.trim().uppercase(Locale.US).filter { it.isLetterOrDigit() }
 
         if (cleanName.length < 2 || cleanName.length > 80) {
             return Result.failure(IllegalArgumentException("Full Name must be between 2 and 80 characters."))
         }
-        if (normalizedPhone.length < 10 || normalizedPhone.length > 15) {
-            return Result.failure(IllegalArgumentException("Enter a valid mobile number (10–15 digits)."))
+        if (e164Phone == null || normalizedPhone.length !in 10..15) {
+            return Result.failure(IllegalArgumentException("Enter a valid active mobile number (e.g. 017XXXXXXXX)."))
         }
         if (password.length < 6) {
             return Result.failure(IllegalArgumentException("Password must be at least 6 characters."))
         }
+        val verifiedPhone = auth.currentUser?.phoneNumber.orEmpty()
+        val verifiedEmail = auth.currentUser?.email.orEmpty()
+        if (verifiedPhone.isBlank() && verifiedEmail.isBlank()) {
+            return Result.failure(IllegalStateException("Please verify your mobile number via SMS OTP or sign in with Google first."))
+        }
+        if (verifiedPhone.isNotBlank() && !phonesMatch(verifiedPhone, e164Phone)) {
+            return Result.failure(IllegalStateException("Verified mobile number does not match the number entered."))
+        }
 
         return try {
-            // Check duplicate mobile number
+            // Check duplicate mobile number across normalized and legacy BD formats
             val phoneRef = db.collection("phone_registry").document(normalizedPhone)
-            val phoneSnap = phoneRef.get().await()
-            if (phoneSnap.exists() && phoneSnap.getString("userId") != uid) {
-                return Result.failure(
-                    IllegalStateException("This mobile number is already registered with another account.")
-                )
+            for (candidateKey in candidatePhoneRegistryKeys(rawMobile)) {
+                val snap = db.collection("phone_registry").document(candidateKey).get().await()
+                if (snap.exists() && snap.getString("userId") != uid) {
+                    return Result.failure(
+                        IllegalStateException("This mobile number is already registered. Please log in instead.")
+                    )
+                }
             }
 
             // Read welcome bonus config
@@ -297,17 +314,18 @@ class TakaRepository(
                 validUsedCode = cleanRefCode
             }
 
-            // Check existing user/wallet so welcome bonus is never credited twice
+            // Prevent duplicate account registration on same UID
             val userRef = db.collection("users").document(uid)
             val existingUser = userRef.get().await()
             if (existingUser.exists()) {
-                val parsed = existingUser.toObject(UserProfile::class.java, est)
-                return if (parsed != null) Result.success(parsed)
-                else Result.failure(IllegalStateException("Account already exists."))
+                return Result.failure(
+                    IllegalStateException("This mobile number is already registered. Please go to Login.")
+                )
             }
 
             val myReferralCode = generateReferralCode(uid)
-            val email = auth.currentUser?.email.orEmpty()
+            val email = if (verifiedPhone.isNotBlank()) "" else verifiedEmail
+            val isPhoneVerified = verifiedPhone.isNotBlank()
             val hashedPassword = withContext(Dispatchers.Default) { PasswordHasher.hash(password) }
             val batch = db.batch()
 
@@ -338,7 +356,7 @@ class TakaRepository(
                     "passwordHash" to hashedPassword.hashBase64,
                     "passwordSalt" to hashedPassword.saltBase64,
                     "passwordIterations" to hashedPassword.iterations,
-                    "mobileVerified" to false,
+                    "mobileVerified" to isPhoneVerified,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
@@ -349,7 +367,7 @@ class TakaRepository(
                 "userId" to uid,
                 "fullName" to cleanName,
                 "email" to email,
-                "mobileNumber" to normalizedPhone,
+                "mobileNumber" to e164Phone,
                 "referralCode" to myReferralCode,
                 "role" to "user",
                 "status" to "active",
@@ -436,7 +454,7 @@ class TakaRepository(
                     userId = uid,
                     fullName = cleanName,
                     email = email,
-                    mobileNumber = normalizedPhone,
+                    mobileNumber = e164Phone,
                     referralCode = myReferralCode,
                     referredByCode = validUsedCode.orEmpty(),
                     referredByUid = referrerUid.orEmpty(),
@@ -479,30 +497,26 @@ class TakaRepository(
 
     // ---------- App Password Verification & Reset (Owner-Only PBKDF2) ----------
 
-    suspend fun verifyAppLogin(
-        identifier: String,
-        password: String,
-        profile: UserProfile
-    ): Result<Boolean> {
-        val cleanId = identifier.trim()
-        if (cleanId.isBlank() || password.isEmpty()) {
-            return Result.failure(IllegalArgumentException("Enter your name or mobile number and password."))
+    suspend fun hasRegisteredProfileForCurrentUser(): Boolean {
+        val uid = auth.currentUser?.uid ?: return false
+        return try {
+            db.collection("users").document(uid).get().await().exists()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
         }
-        val nameMatches = cleanId.equals(profile.fullName.trim(), ignoreCase = true)
-        val inputDigits = cleanId.filter { it.isDigit() }
-        val profileDigits = profile.mobileNumber.filter { it.isDigit() }
-        val phoneMatches = inputDigits.length >= 10 && profileDigits.length >= 10 &&
-            (inputDigits == profileDigits || inputDigits.takeLast(10) == profileDigits.takeLast(10))
+    }
 
-        if (!nameMatches && !phoneMatches) {
-            return Result.failure(IllegalArgumentException("Full name or mobile number does not match this signed-in account."))
+    suspend fun verifyPasswordForCurrentUser(password: String): Result<Boolean> {
+        if (password.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Enter your password."))
         }
-
         return try {
             val uid = requireUserId()
             val credSnap = db.collection("user_credentials").document(uid).get().await()
             if (!credSnap.exists()) {
-                return Result.failure(IllegalStateException("No password is set for this account yet. Use Forgot Password or Profile to set one."))
+                return Result.failure(IllegalStateException("No password is set for this account yet. Use Forgot Password to set one."))
             }
             val hash = credSnap.getString("passwordHash").orEmpty()
             val salt = credSnap.getString("passwordSalt").orEmpty()
@@ -511,13 +525,28 @@ class TakaRepository(
                 PasswordHasher.verify(password, hash, salt, iterations)
             }
             if (ok) Result.success(true)
-            else Result.failure(IllegalArgumentException("Incorrect password. Try again or use Forgot Password."))
+            else Result.failure(IllegalArgumentException("Incorrect password. Please try again or use Forgot Password."))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.GET, "user_credentials")
             Result.failure(Exception(friendlyFirestoreMessage(e, "Login verification failed.")))
         }
+    }
+
+    suspend fun verifyAppLogin(
+        mobileNumber: String,
+        password: String,
+        profile: UserProfile
+    ): Result<Boolean> {
+        val cleanPhone = mobileNumber.trim()
+        if (cleanPhone.isBlank() || password.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Enter your registered mobile number and password."))
+        }
+        if (!phonesMatch(cleanPhone, profile.mobileNumber)) {
+            return Result.failure(IllegalArgumentException("Mobile number does not match this account."))
+        }
+        return verifyPasswordForCurrentUser(password)
     }
 
     suspend fun setOrResetAppPassword(newPassword: String): Result<Unit> {
@@ -528,15 +557,18 @@ class TakaRepository(
             val hashed = withContext(Dispatchers.Default) { PasswordHasher.hash(newPassword) }
             val ref = db.collection("user_credentials").document(uid)
             val snap = ref.get().await()
+            val isPhoneVerified = auth.currentUser?.phoneNumber != null
             if (snap.exists()) {
-                ref.update(
-                    mapOf(
-                        "passwordHash" to hashed.hashBase64,
-                        "passwordSalt" to hashed.saltBase64,
-                        "passwordIterations" to hashed.iterations,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                ).await()
+                val updates = mutableMapOf<String, Any>(
+                    "passwordHash" to hashed.hashBase64,
+                    "passwordSalt" to hashed.saltBase64,
+                    "passwordIterations" to hashed.iterations,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                if (isPhoneVerified) {
+                    updates["mobileVerified"] = true
+                }
+                ref.update(updates).await()
             } else {
                 ref.set(
                     mapOf(
@@ -544,7 +576,7 @@ class TakaRepository(
                         "passwordHash" to hashed.hashBase64,
                         "passwordSalt" to hashed.saltBase64,
                         "passwordIterations" to hashed.iterations,
-                        "mobileVerified" to false,
+                        "mobileVerified" to isPhoneVerified,
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
