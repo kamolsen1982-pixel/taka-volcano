@@ -365,7 +365,7 @@ fun AuthLandingScreen(
                         color = TextWhite
                     )
                     Text(
-                        text = "Mobile Number & Password Access",
+                        text = "Mobile Number or Google Account",
                         style = MaterialTheme.typography.bodyMedium,
                         color = VolcanoGold
                     )
@@ -646,47 +646,6 @@ fun AuthLandingScreen(
                         Text("Continue with Google (Gmail)", fontWeight = FontWeight.SemiBold)
                     }
 
-                    OutlinedButton(
-                        onClick = {
-                            errorMsg = null
-                            infoMsg = null
-                            isLoading = true
-                            onGoogleSignInClicked(
-                                context = context,
-                                credentialManager = credentialManager,
-                                scope = scope,
-                                forceAccountPicker = true,
-                                onAuthSuccess = {
-                                    isLoading = false
-                                    onAuthCompleted(true, null)
-                                },
-                                onAuthError = { msg ->
-                                    isLoading = false
-                                    errorMsg = msg
-                                },
-                                onAuthCancelled = {
-                                    isLoading = false
-                                }
-                            )
-                        },
-                        enabled = !isLoading,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, VolcanoGold.copy(alpha = 0.55f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("admin_login_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Security,
-                            contentDescription = null,
-                            tint = VolcanoGold,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Admin Panel Login (Google)", color = VolcanoGold, fontWeight = FontWeight.Bold)
-                    }
-
                     TakaCard(
                         containerColor = ObsidianSurface.copy(alpha = 0.88f),
                         borderColor = VolcanoGold.copy(alpha = 0.35f)
@@ -724,15 +683,93 @@ fun AuthLandingScreen(
                 }
 
                 AuthScreenMode.REGISTER -> {
+                    // Option 1: Separate Google (Gmail) Registration — visible above the keyboard, no SMS OTP needed
+                    TakaCard(
+                        containerColor = ObsidianSurface.copy(alpha = 0.95f),
+                        borderColor = VolcanoPurpleBright.copy(alpha = 0.55f)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = "Option 1: Register with Google (Gmail)",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = TextWhite
+                            )
+                            Text(
+                                text = "Fast registration with your Gmail account. No SMS OTP required.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextMuted
+                            )
+                            Button(
+                                onClick = {
+                                    errorMsg = null
+                                    infoMsg = null
+                                    isLoading = true
+                                    onGoogleSignInClicked(
+                                        context = context,
+                                        credentialManager = credentialManager,
+                                        scope = scope,
+                                        forceAccountPicker = true,
+                                        onAuthSuccess = {
+                                            isLoading = false
+                                            onAuthCompleted(true, "Signed in with Google!")
+                                        },
+                                        onAuthError = { msg ->
+                                            isLoading = false
+                                            errorMsg = msg
+                                        },
+                                        onAuthCancelled = {
+                                            isLoading = false
+                                        }
+                                    )
+                                },
+                                enabled = !isLoading,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = VolcanoPurple,
+                                    contentColor = TextWhite
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                                    .testTag("register_google_sign_in_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Security,
+                                    contentDescription = null,
+                                    tint = VolcanoGold,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Register with Google (Gmail)", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = BorderViolet.copy(alpha = 0.6f))
+                        Text("OR", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = BorderViolet.copy(alpha = 0.6f))
+                    }
+
+                    // Option 2: Separate Name + Mobile Number + Password Registration — no Gmail required
                     TakaCard(
                         containerColor = ObsidianSurface.copy(alpha = 0.95f),
                         borderColor = VolcanoGold.copy(alpha = 0.5f)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(
-                                text = "Create Your Account",
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                text = "Option 2: Name, Mobile & Password",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = TextWhite
+                            )
+                            Text(
+                                text = "No Gmail required. Verifies your mobile number via SMS OTP.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextMuted
                             )
 
                             OutlinedTextField(
@@ -891,57 +928,6 @@ fun AuthLandingScreen(
                                 }
                             }
                         }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = BorderViolet.copy(alpha = 0.6f))
-                        Text("OR", style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                        HorizontalDivider(modifier = Modifier.weight(1f), color = BorderViolet.copy(alpha = 0.6f))
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            errorMsg = null
-                            infoMsg = null
-                            isLoading = true
-                            onGoogleSignInClicked(
-                                context = context,
-                                credentialManager = credentialManager,
-                                scope = scope,
-                                forceAccountPicker = true,
-                                onAuthSuccess = {
-                                    isLoading = false
-                                    onAuthCompleted(true, "Signed in with Google!")
-                                },
-                                onAuthError = { msg ->
-                                    isLoading = false
-                                    errorMsg = msg
-                                },
-                                onAuthCancelled = {
-                                    isLoading = false
-                                }
-                            )
-                        },
-                        enabled = !isLoading,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, VolcanoPurpleBright.copy(alpha = 0.7f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("register_google_sign_in_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Security,
-                            contentDescription = null,
-                            tint = VolcanoGold,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Continue with Google (Gmail)", color = TextWhite, fontWeight = FontWeight.SemiBold)
                     }
                 }
 

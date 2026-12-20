@@ -214,20 +214,18 @@ fun ProfileScreen(
             }
         }
 
-        // Admin Panel right at the top so it is visible without scrolling
-        item {
-            CompactActionRow(
-                icon = Icons.Filled.AdminPanelSettings,
-                title = "Admin Panel",
-                subtitle = if (isAdmin) {
-                    "Task Box, WhatsApp numbers, Notifications, Users & Withdrawals"
-                } else {
-                    "Tap to check admin access status for this account"
-                },
-                iconTint = if (isAdmin) VolcanoGold else TextMuted,
-                badge = if (isAdmin) "ADMIN" else "LOCKED",
-                onClick = onOpenAdminPanel
-            )
+        // Admin Panel is strictly visible only to verified admin accounts
+        if (isAdmin) {
+            item {
+                CompactActionRow(
+                    icon = Icons.Filled.AdminPanelSettings,
+                    title = "Admin Panel",
+                    subtitle = "Task Box, WhatsApp numbers, Notifications, Users & Withdrawals",
+                    iconTint = VolcanoGold,
+                    badge = "ADMIN",
+                    onClick = onOpenAdminPanel
+                )
+            }
         }
 
         // Primary Account Actions requested in My Account spec

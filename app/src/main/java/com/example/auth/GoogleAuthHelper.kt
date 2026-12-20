@@ -127,7 +127,7 @@ fun onGoogleSignInClicked(
             onAuthCancelled()
         } catch (e: NoCredentialException) {
             Log.w("Auth", "No Google/Gmail accounts found on device", e)
-            onAuthError("No Gmail account found on this device. Please add a Gmail account in phone Settings → Accounts → Google, then try again.")
+            onAuthError("No Gmail account found on this device. Please add a Gmail account in phone Settings -> Accounts -> Google, then try again.")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

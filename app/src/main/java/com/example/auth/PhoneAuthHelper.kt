@@ -213,7 +213,7 @@ private fun friendlyPhoneAuthError(e: Exception): String {
     if (e is FirebaseAuthException) {
         return when (e.errorCode) {
             "ERROR_OPERATION_NOT_ALLOWED" ->
-                "SMS OTP login is not enabled yet in Firebase Console. Enable Authentication → Sign-in method → Phone for project gen-lang-client-0829585878."
+                "SMS OTP login is not enabled yet in Firebase Console. Enable Authentication -> Sign-in method -> Phone for project gen-lang-client-0829585878 (or use Google Sign-In instead)."
             "ERROR_INVALID_PHONE_NUMBER" ->
                 "Invalid phone number format. Use 017XXXXXXXX or +88017XXXXXXXX."
             "ERROR_INVALID_VERIFICATION_CODE" ->
@@ -223,16 +223,16 @@ private fun friendlyPhoneAuthError(e: Exception): String {
             "ERROR_APP_NOT_AUTHORIZED", "ERROR_MISSING_CLIENT_IDENTIFIER" ->
                 "App signature (SHA-1/SHA-256) is not authorized in Firebase Console for SMS OTP."
             "ERROR_BILLING_NOT_ENABLED" ->
-                "Firebase SMS OTP requires enabling billing (Blaze plan) or adding test phone numbers in Firebase Console."
+                "Firebase SMS OTP requires enabling billing (Blaze plan) or adding test phone numbers in Firebase Console. You can also register with Google (Gmail)."
             else -> e.localizedMessage ?: "SMS OTP verification failed. Please try again."
         }
     }
     val msg = e.localizedMessage.orEmpty()
     return when {
         msg.contains("BILLING_NOT_ENABLED", ignoreCase = true) ->
-            "Firebase SMS OTP requires enabling billing (Blaze plan) or adding test phone numbers in Firebase Console."
+            "Firebase SMS OTP requires enabling billing (Blaze plan) or adding test phone numbers in Firebase Console. You can also register with Google (Gmail)."
         msg.contains("OPERATION_NOT_ALLOWED", ignoreCase = true) ->
-            "SMS OTP login is not enabled yet in Firebase Console (Authentication → Sign-in method → Phone)."
+            "SMS OTP login is not enabled yet in Firebase Console (Authentication -> Sign-in method -> Phone). You can also register with Google (Gmail)."
         else -> msg.ifBlank { "SMS OTP verification failed. Please try again." }
     }
 }

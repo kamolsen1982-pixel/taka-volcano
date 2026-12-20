@@ -722,7 +722,6 @@ private fun AuthenticatedApp(
                         onBack = { navController.popBackStack() }
                     )
                 } else {
-                    val ctx = LocalContext.current
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -732,41 +731,25 @@ private fun AuthenticatedApp(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "Admin Access Required",
+                            text = "Access Denied",
                             style = MaterialTheme.typography.headlineSmall,
                             color = VolcanoGold
                         )
                         androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(top = 8.dp))
                         Text(
-                            text = "Mobile: ${profile.mobileNumber}\nUser ID: ${profile.userId}\n\nTo grant Admin Panel access to this mobile account, add this User ID as a document in Firestore collection 'admins'.",
+                            text = "This section is unavailable for your account.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextMuted
                         )
                         androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(top = 16.dp))
                         androidx.compose.material3.Button(
-                            onClick = {
-                                val cb = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cb.setPrimaryClip(ClipData.newPlainText("Admin User ID", profile.userId))
-                                showToast("User ID copied!")
-                            },
+                            onClick = { navController.popBackStack() },
                             colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                                 containerColor = VolcanoGold,
                                 contentColor = Color(0xFF1A1200)
                             )
                         ) {
-                            Text("Copy User ID")
-                        }
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(top = 8.dp))
-                        androidx.compose.material3.OutlinedButton(onClick = { vm.refreshAdminStatus() }) {
-                            Text("Re-check Admin Access", color = TextWhite)
-                        }
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(top = 8.dp))
-                        androidx.compose.material3.OutlinedButton(onClick = onSignOut) {
-                            Text("Switch Account / Admin Login", color = VolcanoGold)
-                        }
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(top = 8.dp))
-                        androidx.compose.material3.TextButton(onClick = { navController.popBackStack() }) {
-                            Text("Go Back", color = TextMuted)
+                            Text("Go Back")
                         }
                     }
                 }
