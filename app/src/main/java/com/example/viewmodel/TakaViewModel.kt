@@ -44,7 +44,8 @@ sealed interface AppFeedback {
 
 class TakaViewModel(
     private val repository: TakaRepository,
-    val currentUserId: String
+    val currentUserId: String,
+    initialIsAdmin: Boolean = false
 ) : ViewModel() {
 
     private val stopTimeout = 5000L
@@ -55,7 +56,7 @@ class TakaViewModel(
     private val _isBusy = MutableStateFlow(false)
     val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
 
-    private val _isAdmin = MutableStateFlow(false)
+    private val _isAdmin = MutableStateFlow(initialIsAdmin)
     val isAdmin: StateFlow<Boolean> = _isAdmin.asStateFlow()
 
     private val _justRegisteredWithWelcome = MutableStateFlow(false)

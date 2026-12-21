@@ -116,8 +116,16 @@ fun AuthLandingScreen(
     var regMobile by remember { mutableStateOf("") }
     var regPassword by remember { mutableStateOf("") }
     var regPasswordVisible by remember { mutableStateOf(false) }
-    var regReferralCode by remember(pendingReferralCode) { mutableStateOf(pendingReferralCode) }
+    var regReferralCode by remember { mutableStateOf(pendingReferralCode) }
     var claimFirstAdmin by remember { mutableStateOf(false) }
+
+    androidx.compose.runtime.LaunchedEffect(pendingReferralCode) {
+        if (pendingReferralCode.isNotBlank()) {
+            regReferralCode = pendingReferralCode
+            selectedTab = AuthTab.REGISTER
+            errorMessage = null
+        }
+    }
 
     var showForgotDialog by remember { mutableStateOf(false) }
 
@@ -309,20 +317,21 @@ fun AuthLandingScreen(
                                 .testTag("reg_password_input")
                         )
 
-                        if (pendingReferralCode.isNotBlank()) {
-                            OutlinedTextField(
-                                value = regReferralCode,
-                                onValueChange = { regReferralCode = it.uppercase().filter(Char::isLetterOrDigit).take(16) },
-                                label = { Text("Referral Code (Optional)") },
-                                leadingIcon = { Icon(Icons.Filled.CardGiftcard, contentDescription = null, tint = VolcanoGold) },
-                                singleLine = true,
-                                colors = fieldColors,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("reg_referral_input")
-                            )
-                        }
+                        OutlinedTextField(
+                            value = regReferralCode,
+                            onValueChange = { regReferralCode = it.uppercase().filter(Char::isLetterOrDigit).take(16) },
+                            label = { Text("Referral Code (Optional)") },
+                            leadingIcon = { Icon(Icons.Filled.CardGiftcard, contentDescription = null, tint = VolcanoGold) },
+                            supportingText = if (pendingReferralCode.isNotBlank() && regReferralCode == pendingReferralCode) {
+                                { Text("Referral code applied automatically from invite link!", color = VolcanoGold) }
+                            } else null,
+                            singleLine = true,
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("reg_referral_input")
+                        )
 
                         if (canSetupFirstAdmin) {
                             Surface(
@@ -366,6 +375,29 @@ fun AuthLandingScreen(
                                         modifier = Modifier.testTag("first_admin_setup_switch")
                                     )
                                 }
+                            }
+                        } else {
+                            TextButton(
+                                onClick = {
+                                    selectedTab = AuthTab.LOGIN
+                                    errorMessage = null
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("existing_admin_login_hint")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.AdminPanelSettings,
+                                    contentDescription = null,
+                                    tint = VolcanoGold,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Admin / existing member? Tap LOGIN here",
+                                    color = VolcanoGold,
+                                    style = MaterialTheme.typography.labelMedium
+                                )
                             }
                         }
 

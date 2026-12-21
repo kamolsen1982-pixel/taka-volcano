@@ -174,7 +174,6 @@ fun WithdrawScreen(
     var localErr by remember { mutableStateOf<String?>(null) }
 
     val available = wallet?.mainBalance ?: 0.0
-    val shareLink = "https://takavolcano.app/register?ref=${referralCode.ifBlank { "TAKA" }}"
 
     val body: @Composable (PaddingValues) -> Unit = { padding ->
         LazyColumn(
@@ -270,7 +269,7 @@ fun WithdrawScreen(
                                         type = "text/plain"
                                         putExtra(
                                             Intent.EXTRA_TEXT,
-                                            "Join TAKA volcano and get a ৳100 welcome bonus! $shareLink"
+                                            com.example.util.ReferralLinks.shareMessage(referralCode)
                                         )
                                     }
                                     context.startActivity(Intent.createChooser(sendIntent, "Share TAKA volcano"))

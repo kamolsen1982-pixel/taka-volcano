@@ -97,14 +97,12 @@ fun HomeScreen(
     val context = LocalContext.current
     val mainBalance = wallet?.mainBalance ?: 0.0
     val displayName = userName.trim().ifBlank { "Member" }
-    val shareLink = "https://takavolcano.app/register?ref=${referralCode.ifBlank { "TAKA" }}"
-
     val launchShare = {
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(
                 Intent.EXTRA_TEXT,
-                "Join TAKA volcano and get a ৳100 welcome bonus! Start earning today: $shareLink"
+                com.example.util.ReferralLinks.shareMessage(referralCode)
             )
         }
         context.startActivity(Intent.createChooser(sendIntent, "Share TAKA volcano"))

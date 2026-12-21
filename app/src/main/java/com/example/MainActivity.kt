@@ -135,9 +135,10 @@ class MainActivity : ComponentActivity() {
 
     private fun extractReferralCode(intent: Intent?) {
         val uri = intent?.data ?: return
-        val code = uri.getQueryParameter("code")
-            ?: uri.getQueryParameter("ref")
-            ?: uri.lastPathSegment?.takeIf { it != "ref" }
+        val lastSeg = uri.lastPathSegment?.lowercase()
+        val code = uri.getQueryParameter("ref")
+            ?: uri.getQueryParameter("code")
+            ?: lastSeg?.takeIf { it !in setOf("ref", "register", "taka-volcano", "") }
         val clean = code?.trim()?.uppercase()?.filter { it.isLetterOrDigit() }.orEmpty()
         if (clean.length in 4..24) {
             deepLinkReferralCode = clean
@@ -219,7 +220,11 @@ private fun AuthenticatedApp(
         key = currentUserId,
         factory = viewModelFactory {
             initializer {
-                TakaViewModel(TakaRepository(SupabaseClient(), session), currentUserId)
+                TakaViewModel(
+                    repository = TakaRepository(SupabaseClient(), session),
+                    currentUserId = currentUserId,
+                    initialIsAdmin = session.activeUserRole.value == "admin"
+                )
             }
         }
     )

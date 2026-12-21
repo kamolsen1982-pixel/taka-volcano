@@ -88,7 +88,7 @@ fun ReferralScreen(
 ) {
     val context = LocalContext.current
     val myCode = profile?.referralCode.orEmpty().ifBlank { "PENDING" }
-    val referralLink = "https://takavolcano.app/register?ref=$myCode"
+    val referralLink = com.example.util.ReferralLinks.appDeepLink(myCode)
 
     val totalReferrals = referrals.size
     val eligibleReferrals = referrals.count { it.bonusCredited || it.status == "eligible" }
@@ -318,7 +318,7 @@ fun ReferralScreen(
                                 type = "text/plain"
                                 putExtra(
                                     Intent.EXTRA_TEXT,
-                                    "Join TAKA volcano with my referral link to get a ৳100 welcome bonus! $referralLink"
+                                    com.example.util.ReferralLinks.shareMessage(myCode)
                                 )
                             }
                             context.startActivity(Intent.createChooser(sendIntent, "Share Referral Link"))
