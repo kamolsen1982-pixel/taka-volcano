@@ -18,8 +18,6 @@ import com.example.data.Wallet
 import com.example.data.WhatsAppConnectionRequest
 import com.example.data.WhatsAppPrivateCode
 import com.example.data.WithdrawalRequest
-import com.example.data.friendlyFirestoreMessage
-import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -57,14 +55,28 @@ class TakaViewModel(
     private val _isBusy = MutableStateFlow(false)
     val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
 
-    private val _isAdmin = MutableStateFlow(repository.isCurrentUserAdmin())
+    private val _isAdmin = MutableStateFlow(false)
     val isAdmin: StateFlow<Boolean> = _isAdmin.asStateFlow()
 
     private val _justRegisteredWithWelcome = MutableStateFlow(false)
     val justRegisteredWithWelcome: StateFlow<Boolean> = _justRegisteredWithWelcome.asStateFlow()
 
+    private val _isLoadingProfile = MutableStateFlow(true)
+    private val _profileLoadError = MutableStateFlow<String?>(null)
+
     val profileState: StateFlow<UiState<UserProfile?>> =
-        repository.observeUserProfile(currentUserId).toUiState()
+        kotlinx.coroutines.flow.combine(
+            repository.observeUserProfile(currentUserId),
+            _isLoadingProfile,
+            _profileLoadError
+        ) { profile, loading, err ->
+            when {
+                profile != null -> UiState.Success(profile)
+                err != null -> UiState.Error(err)
+                loading -> UiState.Loading
+                else -> UiState.Success(null)
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(stopTimeout), UiState.Loading)
 
     val walletState: StateFlow<UiState<Wallet?>> =
         repository.observeWallet(currentUserId).toUiState()
@@ -143,18 +155,41 @@ class TakaViewModel(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(stopTimeout), null)
 
     init {
-        refreshAdminStatus()
+        refreshDashboard()
+    }
+
+    fun refreshDashboard(silent: Boolean = false) {
+        viewModelScope.launch {
+            if (!silent && _isLoadingProfile.value) {
+                _profileLoadError.value = null
+            }
+            val res = repository.refreshDashboard()
+            _isLoadingProfile.value = false
+            res.onSuccess { profile ->
+                _profileLoadError.value = null
+                _isAdmin.value = profile.role == "admin"
+            }.onFailure { err ->
+                if (!silent) {
+                    _profileLoadError.value = err.message ?: "Unable to connect to server."
+                }
+            }
+        }
     }
 
     fun refreshAdminStatus() {
         viewModelScope.launch {
-            _isAdmin.value = repository.checkAdminDocument(currentUserId)
+            _isAdmin.value = repository.checkIsAdmin(currentUserId)
         }
     }
 
     fun refreshLastSeen() {
+        refreshDashboard(silent = true)
+    }
+
+    fun logout(onDone: () -> Unit = {}) {
         viewModelScope.launch {
-            repository.touchLastSeen()
+            repository.logout()
+            onDone()
         }
     }
 
@@ -208,14 +243,14 @@ class TakaViewModel(
         }
     }
 
-    fun setOrResetAppPassword(newPassword: String, onSuccess: () -> Unit = {}) {
+    fun changeAppPassword(currentPassword: String, newPassword: String, onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
             _isBusy.value = true
-            val res = repository.setOrResetAppPassword(newPassword)
+            val res = repository.changeAppPassword(currentPassword, newPassword)
             _isBusy.value = false
             res.onSuccess {
                 _appSessionUnlocked.value = true
-                _feedback.emit(AppFeedback.Success("Password saved securely with salted PBKDF2 hashing."))
+                _feedback.emit(AppFeedback.Success("Password updated securely."))
                 onSuccess()
             }.onFailure {
                 _feedback.emit(AppFeedback.Error(it.message ?: "Could not update password."))
@@ -357,20 +392,14 @@ class TakaViewModel(
     private fun <T> Flow<T>.toUiState(): StateFlow<UiState<T>> =
         this.map<T, UiState<T>> { UiState.Success(it) }
             .catch { error ->
-                val fsErr = generateSequence(error) { it.cause }
-                    .filterIsInstance<FirebaseFirestoreException>()
-                    .firstOrNull()
-                if (fsErr == null && error is CancellationException) throw error
-                emit(UiState.Error(friendlyFirestoreMessage(fsErr ?: error)))
+                if (error is CancellationException) throw error
+                emit(UiState.Error(error.message ?: "Unable to load data. Please try again."))
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(stopTimeout), UiState.Loading)
 
     private fun <T> Flow<List<T>>.toSafeList(): StateFlow<List<T>> =
         this.catch { error ->
-            val fsErr = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (fsErr == null && error is CancellationException) throw error
+            if (error is CancellationException) throw error
             emit(emptyList())
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(stopTimeout), emptyList())
 }

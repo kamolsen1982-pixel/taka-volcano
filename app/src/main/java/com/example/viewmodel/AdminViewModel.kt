@@ -14,7 +14,6 @@ import com.example.data.UserProfile
 import com.example.data.Wallet
 import com.example.data.WhatsAppConnectionRequest
 import com.example.data.WithdrawalRequest
-import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -51,8 +50,21 @@ class AdminViewModel(
     val whatsAppRequests: StateFlow<List<WhatsAppConnectionRequest>> = adminRepo.observeWhatsAppRequests().safeList()
     val logs: StateFlow<List<AdminLog>> = adminRepo.observeAdminLogs().safeList()
 
+    fun refreshOverview(silent: Boolean = false) {
+        viewModelScope.launch {
+            val res = adminRepo.refreshOverview()
+            if (!silent) {
+                res.onFailure { _feedback.emit(AppFeedback.Error(it.message ?: "Failed to refresh admin data.")) }
+            }
+        }
+    }
+
     fun setUserStatus(uid: String, status: String) = launchOp("User updated to $status.") {
         adminRepo.setUserStatus(uid, status)
+    }
+
+    fun resetUserPassword(uid: String, newPassword: String) = launchOp("User password updated.") {
+        adminRepo.resetUserPassword(uid, newPassword)
     }
 
     fun createTask(title: String, desc: String, category: String, reward: Double, instructions: String) =
@@ -108,10 +120,7 @@ class AdminViewModel(
 
     private fun <T> Flow<List<T>>.safeList(): StateFlow<List<T>> =
         this.catch { error ->
-            val fsErr = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (fsErr == null && error is CancellationException) throw error
+            if (error is CancellationException) throw error
             emit(emptyList())
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(stopTimeout), emptyList())
 }

@@ -37,40 +37,49 @@ jobs:
             "$SDKMANAGER" "platforms;android-37" "build-tools;36.0.0" || true
           fi
 
-      - name: Restore google-services.json from GitHub Secret (if missing)
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          if [ ! -f app/google-services.json ]; then
-            if [ -n "$GOOGLE_SERVICES_JSON" ]; then
-              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
-              echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON secret."
-            else
-              echo "::error::Missing app/google-services.json. Add its contents as a GitHub Actions secret named GOOGLE_SERVICES_JSON (Settings -> Secrets and variables -> Actions)."
-              exit 1
-            fi
-          fi
-
       - name: Prepare release signing keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           KS_PATH="$RUNNER_TEMP/my-upload-key.jks"
-          KS_PASS="$(openssl rand -hex 16)"
-          echo "::add-mask::$KS_PASS"
-          keytool -genkeypair \
-            -keystore "$KS_PATH" \
-            -storepass "$KS_PASS" \
-            -alias upload \
-            -keypass "$KS_PASS" \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 3650 \
-            -dname "CN=TAKA volcano,O=TAKA,C=BD" \
-            -noprompt
-          SHA1="$(keytool -list -v -keystore "$KS_PATH" -storepass "$KS_PASS" -alias upload | awk '/SHA1:/{print $2}')"
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$RELEASE_KEYSTORE_PASSWORD" ]; then
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$KS_PATH"
+            KS_PASS="$RELEASE_KEYSTORE_PASSWORD"
+            ALIAS="${RELEASE_KEY_ALIAS:-upload}"
+            KEY_PASS="${RELEASE_KEY_PASSWORD:-$RELEASE_KEYSTORE_PASSWORD}"
+            echo "Using persistent RELEASE_KEYSTORE_BASE64 keystore."
+          else
+            KS_PASS="$(openssl rand -hex 16)"
+            ALIAS="upload"
+            KEY_PASS="$KS_PASS"
+            echo "::add-mask::$KS_PASS"
+            keytool -genkeypair \
+              -keystore "$KS_PATH" \
+              -storepass "$KS_PASS" \
+              -alias "$ALIAS" \
+              -keypass "$KEY_PASS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 3650 \
+              -dname "CN=TAKA volcano,O=TAKA,C=BD" \
+              -noprompt
+            echo "::warning::Using ephemeral signing key. Set RELEASE_KEYSTORE_BASE64 secret for a persistent update-compatible signing key."
+          fi
+          CERT_INFO="$(keytool -list -v -keystore "$KS_PATH" -storepass "$KS_PASS" -alias "$ALIAS")"
+          SHA1="$(printf '%s\n' "$CERT_INFO" | awk '/SHA1:/{print $2; exit}')"
+          SHA256="$(printf '%s\n' "$CERT_INFO" | awk '/SHA256:/{print $2; exit}')"
           echo "KEYSTORE_PATH=$KS_PATH" >> "$GITHUB_ENV"
           echo "STORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
-          echo "KEY_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
-          echo "APK_SHA1=$SHA1" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+          {
+            echo "### TAKA volcano APK Signing Fingerprints"
+            echo "- **SHA-1:** \`$SHA1\`"
+            echo "- **SHA-256:** \`$SHA256\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
@@ -96,7 +105,7 @@ jobs:
           "$APKSIGNER" sign \
             --ks "$KEYSTORE_PATH" \
             --ks-pass "env:STORE_PASSWORD" \
-            --ks-key-alias upload \
+            --ks-key-alias "$KEY_ALIAS" \
             --key-pass "env:KEY_PASSWORD" \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
@@ -121,7 +130,5 @@ jobs:
           name: TAKA volcano APK (Latest)
           body: |
             Download **TAKA-volcano.apk** below (Release APK, v1+v2+v3 signed) and tap it on your Android phone to install directly.
-
-            SHA-1 (add to Firebase Console if using Google Sign-In with this build): `${{ env.APK_SHA1 }}`
           files: TAKA-volcano.apk
           make_latest: true

@@ -91,7 +91,7 @@ fun ProfileScreen(
     unreadCount: Int,
     onMessage: (String) -> Unit,
     onUpdateName: (String) -> Unit,
-    onSavePassword: (String, () -> Unit) -> Unit,
+    onSavePassword: (String, String, () -> Unit) -> Unit,
     onLockSession: () -> Unit,
     onOpenWithdraw: () -> Unit,
     onOpenTasks: () -> Unit,
@@ -397,6 +397,7 @@ fun ProfileScreen(
     }
 
     if (showPasswordDialog) {
+        var currentPass by remember { mutableStateOf("") }
         var newPass by remember { mutableStateOf("") }
         var confirmPass by remember { mutableStateOf("") }
         var passError by remember { mutableStateOf<String?>(null) }
@@ -405,9 +406,17 @@ fun ProfileScreen(
             onDismissRequest = { showPasswordDialog = false },
             containerColor = SurfaceElevated,
             titleContentColor = TextWhite,
-            title = { Text(if (hasAppPassword) "Update Login Password" else "Set Up Login Password") },
+            title = { Text("Update Login Password") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = currentPass,
+                        onValueChange = { currentPass = it; passError = null },
+                        label = { Text("Current Password") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        singleLine = true
+                    )
                     OutlinedTextField(
                         value = newPass,
                         onValueChange = { newPass = it; passError = null },
@@ -433,9 +442,10 @@ fun ProfileScreen(
                 Button(
                     onClick = {
                         when {
+                            currentPass.isEmpty() -> passError = "Enter your current password."
                             newPass.length < 6 -> passError = "Password must be at least 6 characters."
                             newPass != confirmPass -> passError = "Passwords do not match."
-                            else -> onSavePassword(newPass) { showPasswordDialog = false }
+                            else -> onSavePassword(currentPass, newPass) { showPasswordDialog = false }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = VolcanoPurple)

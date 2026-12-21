@@ -68,7 +68,7 @@ import com.example.ui.theme.VolcanoGoldContainer
 import com.example.ui.theme.VolcanoPurple
 import com.example.ui.theme.VolcanoPurpleBright
 import com.example.ui.theme.VolcanoPurpleContainer
-import com.google.firebase.Timestamp
+import com.example.data.AppTimestamp
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -81,7 +81,7 @@ fun formatTaka(amount: Double): String {
     return "৳${formatter.format(amount)}"
 }
 
-fun formatTimestamp(timestamp: Timestamp?): String {
+fun formatTimestamp(timestamp: AppTimestamp?): String {
     if (timestamp == null) return "Just now"
     return SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.US).format(timestamp.toDate())
 }

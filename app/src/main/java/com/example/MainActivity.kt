@@ -8,8 +8,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,12 +20,12 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +38,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -52,10 +53,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -68,17 +65,18 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.example.auth.performSignOut
 import com.example.data.AdminRepository
 import com.example.data.TakaRepository
 import com.example.data.UiState
+import com.example.data.local.SessionManager
+import com.example.data.remote.SupabaseClient
+import kotlinx.coroutines.delay
 import com.example.ui.components.AnnouncementMarqueeBanner
 import com.example.ui.navigation.Routes
 import com.example.ui.screens.AdminPanelScreen
 import com.example.ui.screens.AppDownloadScreen
 import com.example.ui.screens.AppLoginUnlockScreen
 import com.example.ui.screens.AuthLandingScreen
-import com.example.ui.screens.CompleteRegistrationScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.NotificationsScreen
 import com.example.ui.screens.ProfileScreen
@@ -104,10 +102,6 @@ import com.example.ui.theme.VolcanoPurpleContainer
 import com.example.viewmodel.AdminViewModel
 import com.example.viewmodel.AppFeedback
 import com.example.viewmodel.TakaViewModel
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -157,71 +151,40 @@ private fun TakaVolcanoRoot(
     onReferralConsumed: () -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
-    val authRepository = remember(context) {
-        val dbId = context.getString(R.string.firestore_database_id)
-        TakaRepository(FirebaseFirestore.getInstance(dbId))
-    }
+    val client = remember { SupabaseClient() }
+    val session = remember(context) { SessionManager(context) }
+    val authRepository = remember(client, session) { TakaRepository(client, session) }
 
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-    var draftFullName by remember { mutableStateOf("") }
-    var draftMobileNumber by remember { mutableStateOf("") }
-    var draftReferralCode by remember { mutableStateOf("") }
-    var draftPassword by remember { mutableStateOf("") }
+    val activeUserId by session.activeUserId.collectAsStateWithLifecycle()
     var pendingAuthToast by remember { mutableStateOf<String?>(null) }
+    var showWelcomeOnEntry by remember { mutableStateOf(false) }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
-        }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
-    }
-
-    val user = currentUser
-    if (user == null) {
+    val uid = activeUserId
+    if (uid.isNullOrBlank()) {
         AuthLandingScreen(
             repository = authRepository,
             pendingReferralCode = capturedReferralCode,
-            onSaveRegistrationDraft = { name, mobile, ref, password ->
-                draftFullName = name
-                draftMobileNumber = mobile
-                draftReferralCode = ref
-                draftPassword = password
-            },
-            onAuthCompleted = { _, message ->
+            onAuthCompleted = { justRegistered, message ->
                 pendingAuthToast = message
-                currentUser = Firebase.auth.currentUser
+                showWelcomeOnEntry = justRegistered
+                if (justRegistered) {
+                    onReferralConsumed()
+                }
             }
         )
     } else {
-        key(user.uid) {
+        key(uid) {
             AuthenticatedApp(
-                currentUserId = user.uid,
-                defaultDisplayName = draftFullName.ifBlank { user.displayName.orEmpty() },
-                defaultMobileNumber = user.phoneNumber.orEmpty().ifBlank { draftMobileNumber },
-                defaultPassword = draftPassword,
-                verifiedEmail = user.email.orEmpty(),
+                currentUserId = uid,
+                session = session,
                 initialAuthMessage = pendingAuthToast,
+                initialShowWelcome = showWelcomeOnEntry,
                 onConsumeAuthMessage = { pendingAuthToast = null },
-                capturedReferralCode = capturedReferralCode.ifBlank { draftReferralCode },
-                onReferralConsumed = {
-                    draftFullName = ""
-                    draftMobileNumber = ""
-                    draftReferralCode = ""
-                    draftPassword = ""
-                    onReferralConsumed()
-                },
+                onConsumeWelcome = { showWelcomeOnEntry = false },
                 onSignOut = {
-                    draftFullName = ""
-                    draftMobileNumber = ""
-                    draftReferralCode = ""
-                    draftPassword = ""
                     pendingAuthToast = null
-                    performSignOut(credentialManager, scope) {
-                        currentUser = null
-                    }
+                    showWelcomeOnEntry = false
+                    session.clearSession()
                 }
             )
         }
@@ -245,24 +208,18 @@ private val mainBottomTabs = listOf(
 @Composable
 private fun AuthenticatedApp(
     currentUserId: String,
-    defaultDisplayName: String,
-    defaultMobileNumber: String,
-    defaultPassword: String,
-    verifiedEmail: String,
+    session: SessionManager,
     initialAuthMessage: String?,
+    initialShowWelcome: Boolean,
     onConsumeAuthMessage: () -> Unit,
-    capturedReferralCode: String,
-    onReferralConsumed: () -> Unit,
+    onConsumeWelcome: () -> Unit,
     onSignOut: () -> Unit
 ) {
     val vm: TakaViewModel = viewModel(
         key = currentUserId,
         factory = viewModelFactory {
             initializer {
-                val app = checkNotNull(this[APPLICATION_KEY])
-                val dbId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(dbId)
-                TakaViewModel(TakaRepository(db), currentUserId)
+                TakaViewModel(TakaRepository(SupabaseClient(), session), currentUserId)
             }
         }
     )
@@ -271,10 +228,7 @@ private fun AuthenticatedApp(
         key = "admin_$currentUserId",
         factory = viewModelFactory {
             initializer {
-                val app = checkNotNull(this[APPLICATION_KEY])
-                val dbId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(dbId)
-                AdminViewModel(AdminRepository(db))
+                AdminViewModel(AdminRepository(SupabaseClient(), session))
             }
         }
     )
@@ -298,7 +252,7 @@ private fun AuthenticatedApp(
     val activePrivateCode by vm.activePrivateCode.collectAsStateWithLifecycle()
     val isBusy by vm.isBusy.collectAsStateWithLifecycle()
     val isAdmin by vm.isAdmin.collectAsStateWithLifecycle()
-    val showWelcomeDialog by vm.justRegisteredWithWelcome.collectAsStateWithLifecycle()
+    val vmShowWelcome by vm.justRegisteredWithWelcome.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -334,31 +288,6 @@ private fun AuthenticatedApp(
     val notifications = (notificationsState as? UiState.Success)?.data ?: emptyList()
     val unreadCount = notifications.count { !it.read }
 
-    var autoSubmitAttempted by remember { mutableStateOf(false) }
-
-    LaunchedEffect(profileState, autoSubmitAttempted) {
-        val loaded = profileState is UiState.Success
-        if (!loaded) return@LaunchedEffect
-        if (profile != null) {
-            if (defaultPassword.isNotEmpty()) {
-                onReferralConsumed()
-            }
-            return@LaunchedEffect
-        }
-        val validPhone = defaultMobileNumber.filter(Char::isDigit).length >= 10
-        if (!autoSubmitAttempted && defaultDisplayName.trim().length >= 2 && validPhone && defaultPassword.length >= 6) {
-            autoSubmitAttempted = true
-            vm.registerUser(
-                fullName = defaultDisplayName.trim(),
-                mobileNumber = defaultMobileNumber.trim(),
-                referralCode = capturedReferralCode,
-                password = defaultPassword
-            ) {
-                onReferralConsumed()
-            }
-        }
-    }
-
     if (profileState is UiState.Loading) {
         Box(
             modifier = Modifier
@@ -371,36 +300,50 @@ private fun AuthenticatedApp(
         return
     }
 
-    if (profile == null) {
-        Scaffold(
-            containerColor = DeepBlack,
-            snackbarHost = {
-                SnackbarHost(snackbarHostState) { data ->
-                    Snackbar(
-                        snackbarData = data,
-                        containerColor = if (data.visuals.message.startsWith("Error:")) StatusFailed else VolcanoPurpleContainer,
-                        contentColor = TextWhite
-                    )
-                }
-            }
-        ) { innerPadding ->
-            Box(modifier = Modifier.padding(innerPadding)) {
-                CompleteRegistrationScreen(
-                    defaultName = defaultDisplayName,
-                    verifiedPhone = defaultMobileNumber,
-                    verifiedEmail = verifiedEmail,
-                    defaultPassword = defaultPassword,
-                    initialReferralCode = capturedReferralCode,
-                    welcomeBonusAmount = appConfig.welcomeBonus,
-                    isBusy = isBusy,
-                    onSubmit = { name, phone, refCode, password ->
-                        vm.registerUser(name, phone, refCode, password) {
-                            onReferralConsumed()
-                        }
-                    },
-                    onChangeNumber = onSignOut
+    if (profileState is UiState.Error) {
+        val errMsg = (profileState as UiState.Error).message
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(DeepBlack)
+                .padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "Could Not Load Account",
+                style = MaterialTheme.typography.headlineSmall,
+                color = VolcanoGold
+            )
+            Spacer(modifier = Modifier.padding(top = 8.dp))
+            Text(
+                text = errMsg,
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextMuted
+            )
+            Spacer(modifier = Modifier.padding(top = 16.dp))
+            Button(
+                onClick = onSignOut,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = VolcanoGold,
+                    contentColor = Color(0xFF1A1200)
                 )
+            ) {
+                Text("Back to Login")
             }
+        }
+        return
+    }
+
+    if (profile == null) {
+        LaunchedEffect(Unit) { onSignOut() }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(DeepBlack),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(color = VolcanoGold)
         }
         return
     }
@@ -425,10 +368,7 @@ private fun AuthenticatedApp(
                     onLogin = { mobileNumber, password ->
                         vm.verifyAppLogin(mobileNumber, password, profile)
                     },
-                    onResetPassword = { newPass, onDone ->
-                        vm.setOrResetAppPassword(newPass, onDone)
-                    },
-                    onSwitchAccount = onSignOut
+                    onSwitchAccount = { vm.logout(onSignOut) }
                 )
             }
         }
@@ -436,13 +376,26 @@ private fun AuthenticatedApp(
     }
 
     LaunchedEffect(profile.userId) {
-        vm.refreshLastSeen()
+        while (true) {
+            delay(8_000L)
+            vm.refreshDashboard(silent = true)
+        }
     }
 
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = currentRoute in Routes.bottomTabs
+
+    LaunchedEffect(currentRoute, isAdmin) {
+        if (currentRoute == Routes.ADMIN_PANEL && isAdmin) {
+            adminVm.refreshOverview(silent = false)
+            while (true) {
+                delay(6_000L)
+                adminVm.refreshOverview(silent = true)
+            }
+        }
+    }
 
     fun navigateTab(route: String) {
         navController.navigate(route) {
@@ -531,241 +484,243 @@ private fun AuthenticatedApp(
                     .fillMaxWidth()
                     .weight(1f)
             ) {
-            composable(Routes.HOME) {
-                HomeScreen(
-                    userName = profile.fullName,
-                    referralCode = profile.referralCode,
-                    wallet = wallet,
-                    todayEarnings = todayEarnings,
-                    whatsappTaskReward = appConfig.whatsappTaskReward,
-                    whatsappStatus = profile.whatsappStatus,
-                    isAdmin = isAdmin,
-                    unreadNotificationCount = unreadCount,
-                    onProfileClick = { navigateTab(Routes.PROFILE) },
-                    onAdminPanelClick = { navController.navigate(Routes.ADMIN_PANEL) },
-                    onWithdrawClick = { navigateTab(Routes.WITHDRAW) },
-                    onWhatsAppClick = { navController.navigate(Routes.WHATSAPP_CONNECT) },
-                    onTasksClick = { navController.navigate(Routes.TASKS) },
-                    onSmsEarningClick = { navController.navigate(Routes.SMS_EARNING) },
-                    onNotificationClick = { navController.navigate(Routes.NOTIFICATIONS) }
-                )
-            }
+                composable(Routes.HOME) {
+                    HomeScreen(
+                        userName = profile.fullName,
+                        referralCode = profile.referralCode,
+                        wallet = wallet,
+                        todayEarnings = todayEarnings,
+                        whatsappTaskReward = appConfig.whatsappTaskReward,
+                        whatsappStatus = profile.whatsappStatus,
+                        isAdmin = isAdmin,
+                        unreadNotificationCount = unreadCount,
+                        onProfileClick = { navigateTab(Routes.PROFILE) },
+                        onAdminPanelClick = { navController.navigate(Routes.ADMIN_PANEL) },
+                        onWithdrawClick = { navigateTab(Routes.WITHDRAW) },
+                        onWhatsAppClick = { navController.navigate(Routes.WHATSAPP_CONNECT) },
+                        onTasksClick = { navController.navigate(Routes.TASKS) },
+                        onSmsEarningClick = { navController.navigate(Routes.SMS_EARNING) },
+                        onNotificationClick = { navController.navigate(Routes.NOTIFICATIONS) }
+                    )
+                }
 
-            composable(Routes.TASKS) {
-                TasksDashboardScreen(
-                    tasks = tasks,
-                    submissions = submissions,
-                    onOpenTask = { taskId -> navController.navigate(Routes.taskDetail(taskId)) },
-                    onOpenSubmission = { subId -> navController.navigate(Routes.submissionDetail(subId)) },
-                    onOpenSmsEarning = { navController.navigate(Routes.SMS_EARNING) }
-                )
-            }
+                composable(Routes.TASKS) {
+                    TasksDashboardScreen(
+                        tasks = tasks,
+                        submissions = submissions,
+                        onOpenTask = { taskId -> navController.navigate(Routes.taskDetail(taskId)) },
+                        onOpenSubmission = { subId -> navController.navigate(Routes.submissionDetail(subId)) },
+                        onOpenSmsEarning = { navController.navigate(Routes.SMS_EARNING) }
+                    )
+                }
 
-            composable(Routes.REFERRAL) {
-                ReferralScreen(
-                    profile = profile,
-                    referrals = referrals,
-                    referralRewards = referralRewards,
-                    referralBonusAmount = appConfig.referralBonus,
-                    lifetimeShareEnabled = appConfig.lifetimeShareEnabled,
-                    onMessage = ::showToast,
-                    onInstallAppClick = { navController.navigate(Routes.APP_DOWNLOAD) }
-                )
-            }
+                composable(Routes.REFERRAL) {
+                    ReferralScreen(
+                        profile = profile,
+                        referrals = referrals,
+                        referralRewards = referralRewards,
+                        referralBonusAmount = appConfig.referralBonus,
+                        lifetimeShareEnabled = appConfig.lifetimeShareEnabled,
+                        onMessage = ::showToast,
+                        onInstallAppClick = { navController.navigate(Routes.APP_DOWNLOAD) }
+                    )
+                }
 
-            composable(Routes.WALLET) {
-                WalletScreen(
-                    wallet = wallet,
-                    transactions = transactions,
-                    onWithdrawClick = { navigateTab(Routes.WITHDRAW) }
-                )
-            }
+                composable(Routes.WALLET) {
+                    WalletScreen(
+                        wallet = wallet,
+                        transactions = transactions,
+                        onWithdrawClick = { navigateTab(Routes.WITHDRAW) }
+                    )
+                }
 
-            composable(Routes.PROFILE) {
-                ProfileScreen(
-                    profile = profile,
-                    wallet = wallet,
-                    isAdmin = isAdmin,
-                    hasAppPassword = hasAppPassword,
-                    unreadCount = unreadCount,
-                    onMessage = ::showToast,
-                    onUpdateName = vm::updateFullName,
-                    onSavePassword = vm::setOrResetAppPassword,
-                    onLockSession = vm::lockAppSession,
-                    onOpenWithdraw = { navigateTab(Routes.WITHDRAW) },
-                    onOpenTasks = { navController.navigate(Routes.TASKS) },
-                    onOpenRewardDetails = { navController.navigate(Routes.REWARD_DETAILS) },
-                    onOpenWhatsApp = { navController.navigate(Routes.WHATSAPP_CONNECT) },
-                    onOpenSmsEarning = { navController.navigate(Routes.SMS_EARNING) },
-                    onOpenAppDownload = { navController.navigate(Routes.APP_DOWNLOAD) },
-                    onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
-                    onOpenAdminPanel = { navController.navigate(Routes.ADMIN_PANEL) },
-                    onLogout = {
-                        if (hasAppPassword) vm.lockAppSession() else onSignOut()
-                    }
-                )
-            }
+                composable(Routes.PROFILE) {
+                    ProfileScreen(
+                        profile = profile,
+                        wallet = wallet,
+                        isAdmin = isAdmin,
+                        hasAppPassword = hasAppPassword,
+                        unreadCount = unreadCount,
+                        onMessage = ::showToast,
+                        onUpdateName = vm::updateFullName,
+                        onSavePassword = vm::changeAppPassword,
+                        onLockSession = vm::lockAppSession,
+                        onOpenWithdraw = { navigateTab(Routes.WITHDRAW) },
+                        onOpenTasks = { navController.navigate(Routes.TASKS) },
+                        onOpenRewardDetails = { navController.navigate(Routes.REWARD_DETAILS) },
+                        onOpenWhatsApp = { navController.navigate(Routes.WHATSAPP_CONNECT) },
+                        onOpenSmsEarning = { navController.navigate(Routes.SMS_EARNING) },
+                        onOpenAppDownload = { navController.navigate(Routes.APP_DOWNLOAD) },
+                        onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
+                        onOpenAdminPanel = { navController.navigate(Routes.ADMIN_PANEL) },
+                        onLogout = { vm.logout(onSignOut) }
+                    )
+                }
 
-            composable(Routes.WITHDRAW) {
-                WithdrawScreen(
-                    userName = profile.fullName,
-                    referralCode = profile.referralCode,
-                    wallet = wallet,
-                    todayEarnings = todayEarnings,
-                    minWithdrawal = appConfig.minWithdrawal,
-                    withdrawals = withdrawals,
-                    transactions = transactions,
-                    isBusy = isBusy,
-                    onBack = null,
-                    onSubmitWithdrawal = { method, acct, amt, onDone ->
-                        vm.submitWithdrawal(profile.fullName, method, acct, amt, onDone)
-                    }
-                )
-            }
-
-            composable(Routes.REWARD_DETAILS) {
-                RewardDetailsScreen(
-                    config = appConfig,
-                    onBack = { navController.popBackStack() }
-                )
-            }
-
-            composable(Routes.WHATSAPP_CONNECT) {
-                WhatsAppConnectScreen(
-                    profile = profile,
-                    requests = whatsAppRequests,
-                    privateCode = activePrivateCode,
-                    isBusy = isBusy,
-                    onBack = { navController.popBackStack() },
-                    onRequestLink = { code, num -> vm.createWhatsAppRequest(profile, code, num) },
-                    onDisconnect = vm::disconnectWhatsApp,
-                    onMessage = ::showToast
-                )
-            }
-
-            composable(Routes.SMS_EARNING) {
-                SmsEarningScreen(
-                    userName = profile.fullName,
-                    ratePerSms = appConfig.smsRewardRate,
-                    smsRecords = smsRecords,
-                    isBusy = isBusy,
-                    onBack = { navController.popBackStack() },
-                    onSubmitSms = { campaign, rCount, dCount, msgId, consent, onDone ->
-                        vm.submitSmsRecord(profile.fullName, campaign, rCount, dCount, msgId, consent, onDone)
-                    }
-                )
-            }
-
-            composable(Routes.NOTIFICATIONS) {
-                NotificationsScreen(
-                    notifications = notifications,
-                    onBack = { navController.popBackStack() },
-                    onMarkRead = vm::markNotificationRead,
-                    onMarkAllRead = { vm.markAllNotificationsRead(notifications) }
-                )
-            }
-
-            composable(Routes.APP_DOWNLOAD) {
-                AppDownloadScreen(
-                    config = appConfig,
-                    onBack = { navController.popBackStack() },
-                    onMessage = ::showToast
-                )
-            }
-
-            composable(
-                route = Routes.TASK_DETAIL,
-                arguments = listOf(navArgument("taskId") { type = NavType.StringType })
-            ) { entry ->
-                val taskId = entry.arguments?.getString("taskId").orEmpty()
-                val task = tasks.find { it.id == taskId }
-                TaskDetailScreen(
-                    task = task,
-                    userName = profile.fullName,
-                    isBusy = isBusy,
-                    onBack = { navController.popBackStack() },
-                    onSubmit = { t, uName, details ->
-                        vm.submitTask(t, uName, details) { newSubId ->
-                            navController.navigate(Routes.submissionDetail(newSubId)) {
-                                popUpTo(Routes.TASKS)
-                            }
+                composable(Routes.WITHDRAW) {
+                    WithdrawScreen(
+                        userName = profile.fullName,
+                        referralCode = profile.referralCode,
+                        wallet = wallet,
+                        todayEarnings = todayEarnings,
+                        minWithdrawal = appConfig.minWithdrawal,
+                        withdrawals = withdrawals,
+                        transactions = transactions,
+                        isBusy = isBusy,
+                        onBack = null,
+                        onSubmitWithdrawal = { method, acct, amt, onDone ->
+                            vm.submitWithdrawal(profile.fullName, method, acct, amt, onDone)
                         }
-                    }
-                )
-            }
+                    )
+                }
 
-            composable(
-                route = Routes.SUBMISSION_DETAIL,
-                arguments = listOf(navArgument("submissionId") { type = NavType.StringType })
-            ) { entry ->
-                val subId = entry.arguments?.getString("submissionId").orEmpty()
-                val sub = submissions.find { it.id == subId }
-                SubmissionDetailScreen(
-                    submission = sub,
-                    onBack = { navController.popBackStack() }
-                )
-            }
-
-            composable(Routes.ADMIN_PANEL) {
-                if (isAdmin) {
-                    AdminPanelScreen(
-                        adminVm = adminVm,
-                        currentConfig = appConfig,
-                        onFeedback = { fb ->
-                            showToast(
-                                when (fb) {
-                                    is AppFeedback.Success -> fb.message
-                                    is AppFeedback.Error -> "Error: ${fb.message}"
-                                }
-                            )
-                        },
+                composable(Routes.REWARD_DETAILS) {
+                    RewardDetailsScreen(
+                        config = appConfig,
                         onBack = { navController.popBackStack() }
                     )
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(DeepBlack)
-                            .padding(24.dp),
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "Access Denied",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = VolcanoGold
+                }
+
+                composable(Routes.WHATSAPP_CONNECT) {
+                    WhatsAppConnectScreen(
+                        profile = profile,
+                        requests = whatsAppRequests,
+                        privateCode = activePrivateCode,
+                        isBusy = isBusy,
+                        onBack = { navController.popBackStack() },
+                        onRequestLink = { code, num -> vm.createWhatsAppRequest(profile, code, num) },
+                        onDisconnect = vm::disconnectWhatsApp,
+                        onMessage = ::showToast
+                    )
+                }
+
+                composable(Routes.SMS_EARNING) {
+                    SmsEarningScreen(
+                        userName = profile.fullName,
+                        ratePerSms = appConfig.smsRewardRate,
+                        smsRecords = smsRecords,
+                        isBusy = isBusy,
+                        onBack = { navController.popBackStack() },
+                        onSubmitSms = { campaign, rCount, dCount, msgId, consent, onDone ->
+                            vm.submitSmsRecord(profile.fullName, campaign, rCount, dCount, msgId, consent, onDone)
+                        }
+                    )
+                }
+
+                composable(Routes.NOTIFICATIONS) {
+                    NotificationsScreen(
+                        notifications = notifications,
+                        onBack = { navController.popBackStack() },
+                        onMarkRead = vm::markNotificationRead,
+                        onMarkAllRead = { vm.markAllNotificationsRead(notifications) }
+                    )
+                }
+
+                composable(Routes.APP_DOWNLOAD) {
+                    AppDownloadScreen(
+                        config = appConfig,
+                        onBack = { navController.popBackStack() },
+                        onMessage = ::showToast
+                    )
+                }
+
+                composable(
+                    route = Routes.TASK_DETAIL,
+                    arguments = listOf(navArgument("taskId") { type = NavType.StringType })
+                ) { entry ->
+                    val taskId = entry.arguments?.getString("taskId").orEmpty()
+                    val task = tasks.find { it.id == taskId }
+                    TaskDetailScreen(
+                        task = task,
+                        userName = profile.fullName,
+                        isBusy = isBusy,
+                        onBack = { navController.popBackStack() },
+                        onSubmit = { t, uName, details ->
+                            vm.submitTask(t, uName, details) { newSubId ->
+                                navController.navigate(Routes.submissionDetail(newSubId)) {
+                                    popUpTo(Routes.TASKS)
+                                }
+                            }
+                        }
+                    )
+                }
+
+                composable(
+                    route = Routes.SUBMISSION_DETAIL,
+                    arguments = listOf(navArgument("submissionId") { type = NavType.StringType })
+                ) { entry ->
+                    val subId = entry.arguments?.getString("submissionId").orEmpty()
+                    val sub = submissions.find { it.id == subId }
+                    SubmissionDetailScreen(
+                        submission = sub,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+
+                composable(Routes.ADMIN_PANEL) {
+                    if (isAdmin) {
+                        AdminPanelScreen(
+                            adminVm = adminVm,
+                            currentConfig = appConfig,
+                            onFeedback = { fb ->
+                                showToast(
+                                    when (fb) {
+                                        is AppFeedback.Success -> fb.message
+                                        is AppFeedback.Error -> "Error: ${fb.message}"
+                                    }
+                                )
+                            },
+                            onBack = { navController.popBackStack() }
                         )
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(top = 8.dp))
-                        Text(
-                            text = "This section is unavailable for your account.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextMuted
-                        )
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.padding(top = 16.dp))
-                        androidx.compose.material3.Button(
-                            onClick = { navController.popBackStack() },
-                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                containerColor = VolcanoGold,
-                                contentColor = Color(0xFF1A1200)
-                            )
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(DeepBlack)
+                                .padding(24.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text("Go Back")
+                            Text(
+                                text = "Access Denied",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = VolcanoGold
+                            )
+                            Spacer(modifier = Modifier.padding(top = 8.dp))
+                            Text(
+                                text = "This section is unavailable for your account.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextMuted
+                            )
+                            Spacer(modifier = Modifier.padding(top = 16.dp))
+                            Button(
+                                onClick = { navController.popBackStack() },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = VolcanoGold,
+                                    contentColor = Color(0xFF1A1200)
+                                )
+                            ) {
+                                Text("Go Back")
+                            }
                         }
                     }
                 }
             }
-            }
         }
     }
 
-    if (showWelcomeDialog) {
+    if (initialShowWelcome || vmShowWelcome) {
         WelcomeInstallPromptDialog(
             bonusAmount = appConfig.welcomeBonus,
             onInstallApp = {
+                onConsumeWelcome()
                 vm.clearWelcomeFlag()
                 navController.navigate(Routes.APP_DOWNLOAD)
             },
-            onDismiss = { vm.clearWelcomeFlag() }
+            onDismiss = {
+                onConsumeWelcome()
+                vm.clearWelcomeFlag()
+            }
         )
     }
 }
