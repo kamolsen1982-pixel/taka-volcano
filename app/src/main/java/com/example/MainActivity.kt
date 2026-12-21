@@ -595,12 +595,16 @@ private fun AuthenticatedApp(
                 composable(Routes.WHATSAPP_CONNECT) {
                     WhatsAppConnectScreen(
                         profile = profile,
+                        wallet = wallet,
+                        smsRecords = smsRecords,
+                        smsRewardRate = appConfig.smsRewardRate,
                         requests = whatsAppRequests,
                         privateCode = activePrivateCode,
                         isBusy = isBusy,
                         onBack = { navController.popBackStack() },
                         onRequestLink = { code, num -> vm.createWhatsAppRequest(profile, code, num) },
                         onDisconnect = vm::disconnectWhatsApp,
+                        onOpenSmsEarning = { navController.navigate(Routes.SMS_EARNING) },
                         onMessage = ::showToast
                     )
                 }

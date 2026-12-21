@@ -74,6 +74,7 @@ import com.example.data.WhatsAppConnectionRequest
 import com.example.data.WhatsAppPrivateCode
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.InfoNoticeBanner
+import com.example.ui.components.StatTile
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TakaCard
 import com.example.ui.components.TakaTopBar
@@ -174,12 +175,16 @@ private fun RewardRuleCard(
 @Composable
 fun WhatsAppConnectScreen(
     profile: UserProfile?,
+    wallet: com.example.data.Wallet?,
+    smsRecords: List<com.example.data.SmsRecord>,
+    smsRewardRate: Double,
     requests: List<WhatsAppConnectionRequest>,
     privateCode: WhatsAppPrivateCode?,
     isBusy: Boolean,
     onBack: () -> Unit,
     onRequestLink: (countryCode: String, number: String) -> Unit,
     onDisconnect: () -> Unit,
+    onOpenSmsEarning: () -> Unit,
     onMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -445,6 +450,81 @@ fun WhatsAppConnectScreen(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Reset Local Status", color = StatusFailed)
                     }
+                }
+            }
+
+            // Live Verified SMS Counter & Earned Balance Card (100% real data from Supabase, auto-refreshes every 4s)
+            val verifiedSmsCount = remember(smsRecords) {
+                smsRecords.filter { it.status == "approved" }.sumOf { it.deliveredCount.toLong() }
+            }
+            val pendingSmsCount = remember(smsRecords) {
+                smsRecords.filter { it.status == "pending" }.sumOf { it.deliveredCount.toLong() }
+            }
+            val smsEarnings = wallet?.smsEarnings ?: 0.0
+            val mainBalance = wallet?.mainBalance ?: 0.0
+
+            TakaCard(borderColor = StatusSuccess.copy(alpha = 0.6f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Sms, contentDescription = null, tint = StatusSuccess, modifier = Modifier.size(22.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Live SMS Counter & Earnings",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = TextWhite,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "${formatTaka(smsRewardRate)} / SMS",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = VolcanoGold
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatTile(
+                        label = "SMS Sent (Verified)",
+                        value = verifiedSmsCount.toString(),
+                        accent = StatusSuccess,
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatTile(
+                        label = "Pending Review",
+                        value = pendingSmsCount.toString(),
+                        accent = StatusPending,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatTile(
+                        label = "SMS Earnings",
+                        value = formatTaka(smsEarnings),
+                        accent = VolcanoGold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatTile(
+                        label = "Main Balance",
+                        value = formatTaka(mainBalance),
+                        accent = VolcanoPurpleBright,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "Shows real verified SMS counts synced every 4 seconds. As soon as each SMS is verified by Admin / your official WhatsApp gateway, the count increases and the reward is automatically credited to your Main Balance.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextMuted
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = onOpenSmsEarning,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, StatusSuccess.copy(alpha = 0.7f)),
+                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("whatsapp_open_sms_button")
+                ) {
+                    Icon(Icons.Filled.Sms, contentDescription = null, tint = StatusSuccess, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Submit / View SMS Records", color = StatusSuccess, fontWeight = FontWeight.Bold)
                 }
             }
 
