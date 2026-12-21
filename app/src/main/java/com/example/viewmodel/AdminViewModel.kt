@@ -108,6 +108,11 @@ class AdminViewModel(
             adminRepo.updateWhatsAppRequestStatus(req, status, note)
         }
 
+    fun sendWhatsAppPairingCode(req: WhatsAppConnectionRequest, pairingCode: String, note: String) =
+        launchOp("Pairing code sent to ${req.user_name.ifBlank { "user" }}! It will appear on their WhatsApp screen immediately.") {
+            adminRepo.sendWhatsAppPairingCode(req, pairingCode, note)
+        }
+
     private fun launchOp(successMsg: String, block: suspend () -> Result<Unit>) {
         viewModelScope.launch {
             _isBusy.value = true

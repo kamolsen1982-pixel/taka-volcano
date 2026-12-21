@@ -171,6 +171,7 @@ fun AdminPanelScreen(
                     requests = whatsAppRequests,
                     isBusy = isBusy,
                     onUpdateRequest = adminVm::updateWhatsAppRequest,
+                    onSendPairingCode = adminVm::sendWhatsAppPairingCode,
                     onSendUserNotice = adminVm::sendUserNotification,
                     onMessage = { msg -> onFeedback(AppFeedback.Success(msg)) }
                 )

@@ -88,14 +88,52 @@ class AdminRepository(
         newStatus: String,
         adminNote: String
     ): Result<Unit> = runAdminOp { token ->
+        val existingCode = com.example.util.WhatsAppCodeCodec.decode(request.admin_note).first
+        val encodedNote = if (existingCode.isNotBlank()) {
+            com.example.util.WhatsAppCodeCodec.encode(existingCode, adminNote)
+        } else {
+            adminNote.trim()
+        }
         client.rpcObject(
             "tv_admin_update_whatsapp",
             JSONObject()
                 .put("p_token", token)
                 .put("p_request_id", request.id.ifBlank { request.request_id })
                 .put("p_status", newStatus.lowercase())
-                .put("p_admin_note", adminNote.trim())
+                .put("p_admin_note", encodedNote)
         )
+    }
+
+    suspend fun sendWhatsAppPairingCode(
+        request: WhatsAppConnectionRequest,
+        rawPairingCode: String,
+        adminNote: String
+    ): Result<Unit> = runAdminOp { token ->
+        val code = com.example.util.WhatsAppCodeCodec.normalizeCode(rawPairingCode)
+        if (code.length < 3) {
+            throw IllegalArgumentException("Enter a valid pairing code (at least 3 characters).")
+        }
+        val reqId = request.id.ifBlank { request.request_id }
+        val encodedNote = com.example.util.WhatsAppCodeCodec.encode(code, adminNote)
+        client.rpcObject(
+            "tv_admin_update_whatsapp",
+            JSONObject()
+                .put("p_token", token)
+                .put("p_request_id", reqId)
+                .put("p_status", "code_available")
+                .put("p_admin_note", encodedNote)
+        )
+        // Also send a direct top-bar notification so the user gets alerted immediately
+        runCatching {
+            client.rpcObject(
+                "tv_admin_send_notification",
+                JSONObject()
+                    .put("p_token", token)
+                    .put("p_target_user_id", request.user_id.trim())
+                    .put("p_title", "WhatsApp Pairing Code Ready")
+                    .put("p_message", "Your WhatsApp code is $code. Open WhatsApp Connect to copy it.")
+            )
+        }
     }
 
     // ---------- User Management ----------

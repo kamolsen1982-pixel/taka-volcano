@@ -399,6 +399,12 @@ private fun AuthenticatedApp(
                 delay(6_000L)
                 adminVm.refreshOverview(silent = true)
             }
+        } else if (currentRoute == Routes.WHATSAPP_CONNECT) {
+            vm.refreshDashboard(silent = true)
+            while (true) {
+                delay(4_000L)
+                vm.refreshDashboard(silent = true)
+            }
         }
     }
 

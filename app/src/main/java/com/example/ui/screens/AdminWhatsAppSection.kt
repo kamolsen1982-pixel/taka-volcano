@@ -22,10 +22,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -73,12 +75,14 @@ fun AdminWhatsAppSection(
     requests: List<WhatsAppConnectionRequest>,
     isBusy: Boolean,
     onUpdateRequest: (WhatsAppConnectionRequest, status: String, note: String) -> Unit,
+    onSendPairingCode: (WhatsAppConnectionRequest, pairingCode: String, note: String) -> Unit,
     onSendUserNotice: (userId: String, userName: String, title: String, message: String) -> Unit,
     onMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
     var selectedFilter by remember { mutableStateOf("All") }
     var targetRequest by remember { mutableStateOf<WhatsAppConnectionRequest?>(null) }
+    var sendCodeTarget by remember { mutableStateOf<WhatsAppConnectionRequest?>(null) }
     var notifyTarget by remember { mutableStateOf<WhatsAppConnectionRequest?>(null) }
 
     val filtered = remember(requests, selectedFilter) {
@@ -105,7 +109,7 @@ fun AdminWhatsAppSection(
     ) {
         item {
             InfoNoticeBanner(
-                text = "Admin Task Box: Every WhatsApp number submitted by users lands directly here in real time. Tap Copy to grab the number, Notify to send a repeating top-bar message to that user, or tap a card to Approve/Reject. Pairing codes are never fabricated."
+                text = "Admin Task Box: Every WhatsApp number submitted by users lands here in real time. Tap Copy to grab the number, tap Send Code to submit the pairing code (it appears live inside the user's WhatsApp screen!), or tap Notify to send a scrolling message."
             )
         }
 
@@ -152,6 +156,9 @@ fun AdminWhatsAppSection(
         } else {
             items(filtered, key = { it.id.ifBlank { it.request_id } }) { req ->
                 val isPending = req.request_status in listOf("request_submitted", "pending_approval")
+                val (sentCode, cleanNote) = remember(req.admin_note) {
+                    com.example.util.WhatsAppCodeCodec.decode(req.admin_note)
+                }
                 TakaCard(
                     borderColor = if (isPending) VolcanoGold.copy(alpha = 0.65f) else BorderViolet.copy(alpha = 0.6f),
                     onClick = { targetRequest = req },
@@ -186,15 +193,54 @@ fun AdminWhatsAppSection(
                         style = MaterialTheme.typography.labelSmall,
                         color = VolcanoGold
                     )
-                    if (req.admin_note.isNotBlank()) {
+                    if (sentCode.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Surface(
+                            color = SurfaceElevated,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, VolcanoGold.copy(alpha = 0.6f))
+                        ) {
+                            Text(
+                                text = "Sent Code: $sentCode",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = VolcanoGold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                    if (cleanNote.isNotBlank()) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Note: ${req.admin_note}",
+                            text = "Note: $cleanNote",
                             style = MaterialTheme.typography.bodySmall,
                             color = VolcanoPurpleBright
                         )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = { sendCodeTarget = req },
+                        enabled = !isBusy,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = VolcanoPurple,
+                            contentColor = TextWhite
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("admin_wa_send_code_${req.request_id}")
+                    ) {
+                        Icon(Icons.Filled.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (sentCode.isNotBlank()) "Update Code" else "Send Code",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -239,7 +285,8 @@ fun AdminWhatsAppSection(
     }
 
     targetRequest?.let { req ->
-        var adminNote by remember(req.id) { mutableStateOf(req.admin_note) }
+        val decoded = remember(req.admin_note) { com.example.util.WhatsAppCodeCodec.decode(req.admin_note) }
+        var adminNote by remember(req.id) { mutableStateOf(decoded.second) }
         AlertDialog(
             onDismissRequest = { targetRequest = null },
             containerColor = SurfaceElevated,
@@ -258,7 +305,7 @@ fun AdminWhatsAppSection(
                         color = TextMuted
                     )
                     Text(
-                        text = "Approving moves status to 'Waiting for Connection'. Genuine pairing codes are delivered privately by your official WhatsApp linking backend — never by admin.",
+                        text = "Use Send Code to deliver your real pairing code straight to this user's WhatsApp screen. Pairing codes are never randomly fabricated.",
                         style = MaterialTheme.typography.bodySmall,
                         color = VolcanoGold
                     )
@@ -317,6 +364,23 @@ fun AdminWhatsAppSection(
         )
     }
 
+    sendCodeTarget?.let { req ->
+        SendPairingCodeDialog(
+            req = req,
+            isBusy = isBusy,
+            onCopyNumber = {
+                val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cb.setPrimaryClip(ClipData.newPlainText("WhatsApp Number", req.whatsapp_number))
+                onMessage("Copied ${req.whatsapp_number}")
+            },
+            onDismiss = { sendCodeTarget = null },
+            onSubmit = { code, note ->
+                onSendPairingCode(req, code, note)
+                sendCodeTarget = null
+            }
+        )
+    }
+
     notifyTarget?.let { req ->
         SendDirectNoticeDialog(
             recipientName = req.user_name.ifBlank { "User" },
@@ -329,6 +393,88 @@ fun AdminWhatsAppSection(
             }
         )
     }
+}
+
+@Composable
+fun SendPairingCodeDialog(
+    req: WhatsAppConnectionRequest,
+    isBusy: Boolean,
+    onCopyNumber: () -> Unit,
+    onDismiss: () -> Unit,
+    onSubmit: (code: String, note: String) -> Unit
+) {
+    val existing = remember(req.admin_note) { com.example.util.WhatsAppCodeCodec.decode(req.admin_note) }
+    var codeInput by remember(req.request_id) { mutableStateOf(existing.first) }
+    var noteInput by remember(req.request_id) { mutableStateOf(existing.second) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceElevated,
+        titleContentColor = VolcanoGold,
+        title = { Text("Send Pairing Code") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "User: ${req.user_name.ifBlank { "Member" }}\nNumber: ${req.whatsapp_number}",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                    color = WhatsAppGreen
+                )
+                OutlinedButton(
+                    onClick = onCopyNumber,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, WhatsAppGreen.copy(alpha = 0.6f)),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = WhatsAppGreen, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Copy Number", color = WhatsAppGreen)
+                }
+                OutlinedTextField(
+                    value = codeInput,
+                    onValueChange = { raw ->
+                        codeInput = raw.uppercase().filter { it.isLetterOrDigit() || it == '-' }.take(20)
+                    },
+                    label = { Text("Pairing Code (e.g. MRZ1-EZAA)") },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    modifier = Modifier.fillMaxWidth().testTag("admin_pairing_code_input")
+                )
+                OutlinedTextField(
+                    value = noteInput,
+                    onValueChange = { noteInput = it },
+                    label = { Text("Optional Note for User") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = "When you submit, this exact code appears instantly on the user's WhatsApp Connect screen (tap-to-copy) and triggers a top-bar notification.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextMuted
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val cleaned = com.example.util.WhatsAppCodeCodec.normalizeCode(codeInput)
+                    if (cleaned.length >= 3) {
+                        onSubmit(cleaned, noteInput.trim())
+                    }
+                },
+                enabled = !isBusy && com.example.util.WhatsAppCodeCodec.normalizeCode(codeInput).length >= 3,
+                colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color(0xFF1A1200)),
+                modifier = Modifier.testTag("admin_submit_pairing_code_button")
+            ) {
+                Text("Submit Code", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = TextMuted) }
+        }
+    )
 }
 
 @Composable

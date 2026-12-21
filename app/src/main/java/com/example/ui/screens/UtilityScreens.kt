@@ -9,6 +9,7 @@ import android.os.Environment
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -191,9 +192,23 @@ fun WhatsAppConnectScreen(
 
     val latestRequest = requests.firstOrNull()
     val displayStatus = latestRequest?.request_status ?: (profile?.whatsappStatus ?: "disconnected")
-    val verifiedStatus = latestRequest?.verified_connection_status ?: "unverified"
+    val decodedFromLatest = remember(latestRequest?.admin_note) {
+        com.example.util.WhatsAppCodeCodec.decode(latestRequest?.admin_note.orEmpty())
+    }
     val genuinePairingCode = privateCode?.pairing_code.orEmpty().trim()
+        .ifBlank { decodedFromLatest.first }
     val hasGenuineCode = genuinePairingCode.isNotEmpty()
+    val isWaitingForAdmin = latestRequest != null &&
+        displayStatus in listOf("request_submitted", "pending_approval", "waiting_for_connection") &&
+        !hasGenuineCode
+
+    val copyCodeAction = {
+        if (hasGenuineCode) {
+            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cb.setPrimaryClip(ClipData.newPlainText("WhatsApp Pairing Code", genuinePairingCode))
+            onMessage("Pairing code copied: $genuinePairingCode")
+        }
+    }
 
     Scaffold(
         containerColor = DeepBlack,
@@ -207,40 +222,36 @@ fun WhatsAppConnectScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            TakaCard(borderColor = WhatsAppGreen.copy(alpha = 0.45f)) {
+            // Main WhatsApp Number & Live Pairing Code Card (modeled on the user's screenshot)
+            TakaCard(borderColor = if (hasGenuineCode) VolcanoGold.copy(alpha = 0.75f) else WhatsAppGreen.copy(alpha = 0.5f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Chat, contentDescription = null, tint = WhatsAppGreen, modifier = Modifier.size(28.dp))
-                    Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Connection Status", style = MaterialTheme.typography.labelMedium, color = TextMuted)
                         Text(
-                            text = latestRequest?.whatsapp_number?.ifBlank { "No active request" } ?: "Not connected",
-                            style = MaterialTheme.typography.titleMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+                            text = "Please enter your WhatsApp number",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = TextWhite
                         )
+                        if (latestRequest != null) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Submitted: ${latestRequest.whatsapp_number}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                color = WhatsAppGreen
+                            )
+                        }
                     }
                     StatusPill(displayStatus)
                 }
-                if (latestRequest != null) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Verification: ${verifiedStatus.replace('_', ' ').replaceFirstChar { it.uppercase() }} • Request ID: ${latestRequest.request_id.take(10)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextMuted
-                    )
-                }
-            }
 
-            InfoNoticeBanner(
-                text = "Your WhatsApp number is sent directly to the Admin Task Box for review. Any reply or update from Admin will scroll across the top of your app. TAKA volcano never collects personal WhatsApp OTPs or passwords and never fabricates pairing codes."
-            )
+                Spacer(modifier = Modifier.height(12.dp))
 
-            TakaCard {
                 val fieldColors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = WhatsAppGreen,
                     unfocusedBorderColor = BorderViolet,
                     focusedTextColor = TextWhite,
                     unfocusedTextColor = TextWhite,
+                    focusedLabelColor = WhatsAppGreen,
+                    unfocusedLabelColor = TextMuted,
                     focusedContainerColor = DeepBlack,
                     unfocusedContainerColor = DeepBlack
                 )
@@ -253,27 +264,172 @@ fun WhatsAppConnectScreen(
                         label = { Text("Code") },
                         singleLine = true,
                         colors = fieldColors,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.width(96.dp).testTag("whatsapp_country_code_input")
                     )
                     OutlinedTextField(
                         value = number,
                         onValueChange = { number = it.filter(Char::isDigit).take(15) },
-                        label = { Text("WhatsApp Mobile Number") },
+                        label = { Text("Number") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         singleLine = true,
                         colors = fieldColors,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f).testTag("whatsapp_number_input")
                     )
                 }
+
                 Spacer(modifier = Modifier.height(12.dp))
-                Button(
-                    onClick = { onRequestLink(countryCode, number) },
-                    enabled = !isBusy && number.length >= 7,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color(0xFF041D0C)),
-                    modifier = Modifier.fillMaxWidth().height(52.dp).testTag("whatsapp_get_code_button")
+
+                // Step-by-step instructions
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val steps = listOf(
+                        "1. Enter number, tap Get Code",
+                        "2. Tap the code below to copy it",
+                        "3. WhatsApp > Settings > Linked devices",
+                        "4. Link a device",
+                        "5. Link with phone number > enter number + code"
+                    )
+                    steps.forEach { step ->
+                        Text(
+                            text = step,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextMuted
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Live Pairing Code Box (tap anywhere to copy — strictly admin-submitted, never fabricated)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = SurfaceElevated,
+                    border = BorderStroke(
+                        width = 1.5.dp,
+                        color = if (hasGenuineCode) VolcanoGold else BorderViolet
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = hasGenuineCode, onClick = copyCodeAction)
+                        .testTag("whatsapp_pairing_code_box")
                 ) {
-                    Text("Get Code", fontWeight = FontWeight.Bold)
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                        Text(
+                            text = if (hasGenuineCode) "Pairing code — tap to copy" else "Pairing code",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (hasGenuineCode) VolcanoGold else TextMuted
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = when {
+                                    hasGenuineCode -> genuinePairingCode
+                                    isWaitingForAdmin -> "Waiting for Admin code…"
+                                    else -> "Not requested yet"
+                                },
+                                style = if (hasGenuineCode) {
+                                    MaterialTheme.typography.headlineSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                } else {
+                                    MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = JetBrainsMonoFontFamily
+                                    )
+                                },
+                                color = if (hasGenuineCode) VolcanoGold else TextMuted,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (hasGenuineCode) {
+                                Icon(
+                                    imageVector = Icons.Filled.ContentCopy,
+                                    contentDescription = "Copy Pairing Code",
+                                    tint = VolcanoGold,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        if (decodedFromLatest.second.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Admin note: ${decodedFromLatest.second}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = VolcanoPurpleBright
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Primary action / status pill button
+                when {
+                    hasGenuineCode -> {
+                        Button(
+                            onClick = copyCodeAction,
+                            shape = RoundedCornerShape(26.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = VolcanoPurple,
+                                contentColor = TextWhite
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .testTag("whatsapp_copy_code_button")
+                        ) {
+                            Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Waiting for WhatsApp… (Tap to Copy)", fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { onRequestLink(countryCode, number) },
+                            enabled = !isBusy && number.length >= 7,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, WhatsAppGreen.copy(alpha = 0.6f)),
+                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("whatsapp_get_code_button")
+                        ) {
+                            Text("Request New Code", color = WhatsAppGreen)
+                        }
+                    }
+                    isWaitingForAdmin -> {
+                        Button(
+                            onClick = { onRequestLink(countryCode, number) },
+                            enabled = !isBusy && number.length >= 7,
+                            shape = RoundedCornerShape(26.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = VolcanoGold,
+                                contentColor = Color(0xFF1A1200)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .testTag("whatsapp_get_code_button")
+                        ) {
+                            Text("Waiting for Admin Code…", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    else -> {
+                        Button(
+                            onClick = { onRequestLink(countryCode, number) },
+                            enabled = !isBusy && number.length >= 7,
+                            shape = RoundedCornerShape(26.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = WhatsAppGreen,
+                                contentColor = Color(0xFF041D0C)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .testTag("whatsapp_get_code_button")
+                        ) {
+                            Text("Get Code", fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
 
                 if (displayStatus != "disconnected") {
@@ -292,49 +448,9 @@ fun WhatsAppConnectScreen(
                 }
             }
 
-            // Private Linking Code Display Area (strictly owner-only from official WhatsApp backend)
-            TakaCard(borderColor = if (hasGenuineCode) VolcanoGold else BorderViolet) {
-                Text("Private Linking Code", style = MaterialTheme.typography.labelMedium, color = TextMuted)
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = if (hasGenuineCode) genuinePairingCode else "Awaiting Official Code",
-                        style = MaterialTheme.typography.titleLarge.copy(fontFamily = JetBrainsMonoFontFamily),
-                        color = if (hasGenuineCode) VolcanoGold else TextMuted,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cb.setPrimaryClip(ClipData.newPlainText("WhatsApp Linking Code", genuinePairingCode))
-                            onMessage("Linking code copied.")
-                        },
-                        enabled = hasGenuineCode,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, if (hasGenuineCode) VolcanoGold else BorderViolet),
-                        modifier = Modifier.height(48.dp).testTag("whatsapp_copy_code_button")
-                    ) {
-                        Icon(
-                            Icons.Filled.ContentCopy,
-                            contentDescription = "Copy Code",
-                            tint = if (hasGenuineCode) VolcanoGold else TextMuted,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Copy Code", color = if (hasGenuineCode) VolcanoGold else TextMuted)
-                    }
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = if (hasGenuineCode) {
-                        "Private to your account only. Enter this genuine pairing code in WhatsApp Linked Devices. Source: ${privateCode?.source.orEmpty().ifBlank { "Official WhatsApp API" }}"
-                    } else {
-                        "No genuine pairing code has been issued yet. Connect your official WhatsApp Business linking backend webhook to deliver pairing codes privately to this user session. Admin approval alone never creates a pairing code."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (hasGenuineCode) StatusSuccess else StatusPending
-                )
-            }
+            InfoNoticeBanner(
+                text = "When you tap Get Code, your number goes directly to the Admin Task Box. Once Admin submits your code, it appears automatically above — tap the code to copy it. Auto-refreshes every 4 seconds."
+            )
 
             // Status history
             Text("My Connection Requests (${requests.size})", style = MaterialTheme.typography.titleMedium, color = TextWhite)
@@ -348,6 +464,9 @@ fun WhatsAppConnectScreen(
                 }
             } else {
                 requests.forEach { req ->
+                    val (reqCode, reqNote) = remember(req.admin_note) {
+                        com.example.util.WhatsAppCodeCodec.decode(req.admin_note)
+                    }
                     TakaCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -364,9 +483,25 @@ fun WhatsAppConnectScreen(
                             }
                             StatusPill(req.request_status)
                         }
-                        if (req.admin_note.isNotBlank()) {
+                        if (reqCode.isNotBlank()) {
                             Spacer(modifier = Modifier.height(6.dp))
-                            Text("Admin Note: ${req.admin_note}", style = MaterialTheme.typography.bodySmall, color = VolcanoPurpleBright)
+                            Text(
+                                text = "Code: $reqCode",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = VolcanoGold,
+                                modifier = Modifier.clickable {
+                                    val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cb.setPrimaryClip(ClipData.newPlainText("WhatsApp Pairing Code", reqCode))
+                                    onMessage("Pairing code copied: $reqCode")
+                                }
+                            )
+                        }
+                        if (reqNote.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text("Admin Note: $reqNote", style = MaterialTheme.typography.bodySmall, color = VolcanoPurpleBright)
                         }
                     }
                 }
@@ -583,7 +718,11 @@ fun NotificationsScreen(
                             }
                         }
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(notif.message, style = MaterialTheme.typography.bodySmall, color = TextWhite.copy(alpha = 0.88f))
+                        Text(
+                            com.example.util.WhatsAppCodeCodec.formatMarkers(notif.message),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextWhite.copy(alpha = 0.88f)
+                        )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(formatTimestamp(notif.createdAt), style = MaterialTheme.typography.labelSmall, color = TextMuted)
                     }

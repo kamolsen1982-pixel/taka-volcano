@@ -140,19 +140,24 @@ class TakaViewModel(
     val whatsAppRequests: StateFlow<List<WhatsAppConnectionRequest>> =
         repository.observeMyWhatsAppRequests(currentUserId).toSafeList()
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     val activePrivateCode: StateFlow<WhatsAppPrivateCode?> =
         whatsAppRequests
             .map { list ->
-                list.firstOrNull {
-                    it.request_status in listOf("code_available", "waiting_for_connection", "pending_approval", "request_submitted", "active")
-                }?.let { it.id.ifBlank { it.request_id } }
+                val match = list.firstOrNull { req ->
+                    req.request_status in listOf("code_available", "waiting_for_connection", "pending_approval", "request_submitted", "active") &&
+                        com.example.util.WhatsAppCodeCodec.decode(req.admin_note).first.isNotBlank()
+                }
+                match?.let { req ->
+                    val code = com.example.util.WhatsAppCodeCodec.decode(req.admin_note).first
+                    WhatsAppPrivateCode(
+                        id = req.request_id,
+                        pairing_code = code,
+                        source = "Admin Panel",
+                        expires_at = req.updated_at
+                    )
+                }
             }
             .distinctUntilChanged()
-            .flatMapLatest { reqId ->
-                if (reqId.isNullOrBlank()) flowOf(null)
-                else repository.observePrivateWhatsAppCode(reqId)
-            }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(stopTimeout), null)
 
     init {
