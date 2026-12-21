@@ -598,6 +598,7 @@ private fun AuthenticatedApp(
                         wallet = wallet,
                         smsRecords = smsRecords,
                         smsRewardRate = appConfig.smsRewardRate,
+                        whatsappTaskReward = appConfig.whatsappTaskReward,
                         requests = whatsAppRequests,
                         privateCode = activePrivateCode,
                         isBusy = isBusy,
