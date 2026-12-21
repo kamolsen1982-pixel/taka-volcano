@@ -541,7 +541,7 @@ fun NotificationsScreen(
         ) {
             item {
                 InfoNoticeBanner(
-                    text = "In-app notifications sync live from Firestore. Background push delivery requires Firebase Cloud Messaging (FCM) server configuration in the Firebase Console.",
+                    text = "In-app notifications and admin notices sync live from the online database. Keep the app open or refresh to receive updates immediately.",
                     tint = VolcanoPurpleBright,
                     background = ObsidianSurface
                 )
