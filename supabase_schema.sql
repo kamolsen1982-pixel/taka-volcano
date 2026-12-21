@@ -1522,30 +1522,57 @@ declare
     v_safe text := lower(coalesce(p_status, ''));
     v_note text := left(trim(coalesce(p_admin_note, '')), 500);
     v_summary text;
+    v_reward double precision := 0;
+    v_paid_now boolean := false;
+    v_tx_id text;
 begin
     v_admin := public.tv_require_admin(p_token);
     select * into v_req from public.tv_whatsapp_requests where request_id = p_request_id for update;
     if not found then
         raise exception 'WhatsApp request not found.';
     end if;
-    v_summary := case when v_safe in ('waiting_for_connection', 'pending_approval') then 'pending_auth' else 'disconnected' end;
+    v_summary := case
+        when v_safe = 'active' then 'active'
+        when v_safe in ('waiting_for_connection', 'pending_approval', 'code_available') then 'pending_auth'
+        else 'disconnected'
+    end;
     update public.tv_whatsapp_requests
     set request_status = v_safe,
-        verified_connection_status = case when v_safe = 'pending_approval' then 'unverified' else v_safe end,
+        verified_connection_status = case when v_safe = 'active' then 'active' when v_safe = 'pending_approval' then 'unverified' else v_safe end,
         admin_note = v_note,
         updated_at = now()
     where request_id = v_req.request_id;
     update public.tv_users set whatsapp_status = v_summary, updated_at = now() where user_id = v_req.user_id;
+
+    if v_safe = 'active' then
+        v_tx_id := 'wa_reward_' || v_req.request_id;
+        if not exists (select 1 from public.tv_transactions where id = v_tx_id) then
+            select coalesce(whatsapp_task_reward, 200) into v_reward from public.tv_app_config where id = 'settings';
+            v_reward := coalesce(v_reward, 200);
+            if v_reward > 0 then
+                update public.tv_wallets
+                set main_balance = main_balance + v_reward,
+                    task_earnings = task_earnings + v_reward,
+                    updated_at = now()
+                where user_id = v_req.user_id;
+                insert into public.tv_transactions (id, user_id, type, amount, title, status, reference_id)
+                values (v_tx_id, v_req.user_id, 'whatsapp_reward', v_reward, 'WhatsApp Linking Reward (' || v_req.whatsapp_number || ')', 'completed', v_req.request_id);
+                v_paid_now := true;
+            end if;
+        end if;
+    end if;
+
     insert into public.tv_notifications (id, user_id, title, message, type)
     values (
         'wa_' || v_req.request_id || '_' || v_safe || '_' || floor(extract(epoch from now()))::text,
         v_req.user_id,
-        'WhatsApp Status: ' || replace(v_safe, '_', ' '),
-        trim('Your WhatsApp request for ' || v_req.whatsapp_number || ' was updated. ' || v_note),
+        case when v_paid_now then 'WhatsApp Approved & Reward Added' else 'WhatsApp Status: ' || replace(v_safe, '_', ' ') end,
+        case when v_paid_now then 'Your WhatsApp ' || v_req.whatsapp_number || ' is linked! ৳' || floor(v_reward)::text || ' added to your balance.'
+             else trim('Your WhatsApp request for ' || v_req.whatsapp_number || ' was updated. ' || v_note) end,
         'whatsapp_' || v_safe
     );
-    perform public.tv_log_admin(v_admin.user_id, 'whatsapp_' || v_safe, 'whatsapp/' || v_req.request_id, 'Number=' || v_req.whatsapp_number);
-    return jsonb_build_object('ok', true);
+    perform public.tv_log_admin(v_admin.user_id, 'whatsapp_' || v_safe, 'whatsapp/' || v_req.request_id, 'Number=' || v_req.whatsapp_number || case when v_paid_now then ', Reward=৳' || floor(v_reward)::text else '' end);
+    return jsonb_build_object('ok', true, 'reward_paid', v_paid_now, 'reward_amount', v_reward);
 end;
 $$;
 

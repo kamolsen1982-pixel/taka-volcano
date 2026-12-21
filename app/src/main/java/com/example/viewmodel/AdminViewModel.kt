@@ -104,7 +104,13 @@ class AdminViewModel(
         launchOp("Bonus & APK configuration saved.") { adminRepo.updateAppConfig(config) }
 
     fun updateWhatsAppRequest(req: WhatsAppConnectionRequest, status: String, note: String) =
-        launchOp("WhatsApp request updated to ${status.replace('_', ' ')}. User notified.") {
+        launchOp(
+            if (status == "active") {
+                "Accepted! ${req.user_name.ifBlank { "User" }}'s WhatsApp linking reward has been added to their balance."
+            } else {
+                "WhatsApp request updated to ${status.replace('_', ' ')}. User notified."
+            }
+        ) {
             adminRepo.updateWhatsAppRequestStatus(req, status, note)
         }
 

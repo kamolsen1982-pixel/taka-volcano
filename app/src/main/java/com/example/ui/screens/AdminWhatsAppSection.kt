@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -53,6 +54,7 @@ import com.example.ui.components.EmptyStateView
 import com.example.ui.components.InfoNoticeBanner
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TakaCard
+import com.example.ui.components.formatTaka
 import com.example.ui.components.formatTimestamp
 import com.example.ui.theme.BorderViolet
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -73,6 +75,7 @@ private val whatsappFilters = listOf("All", "Pending", "Active", "Failed", "Reje
 @Composable
 fun AdminWhatsAppSection(
     requests: List<WhatsAppConnectionRequest>,
+    whatsappTaskReward: Double,
     isBusy: Boolean,
     onUpdateRequest: (WhatsAppConnectionRequest, status: String, note: String) -> Unit,
     onSendPairingCode: (WhatsAppConnectionRequest, pairingCode: String, note: String) -> Unit,
@@ -220,6 +223,51 @@ fun AdminWhatsAppSection(
                         )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
+                    if (req.request_status != "active") {
+                        Button(
+                            onClick = { onUpdateRequest(req, "active", cleanNote) },
+                            enabled = !isBusy,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = StatusSuccess,
+                                contentColor = Color(0xFF041D0C)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("admin_wa_accept_pay_${req.request_id}")
+                        ) {
+                            Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Accept & Pay ${formatTaka(whatsappTaskReward)}",
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    } else {
+                        Surface(
+                            color = StatusSuccess.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, StatusSuccess.copy(alpha = 0.6f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(vertical = 10.dp)
+                            ) {
+                                Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = StatusSuccess, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Accepted • Reward Paid",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = StatusSuccess
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                     Button(
                         onClick = { sendCodeTarget = req },
                         enabled = !isBusy,
@@ -340,12 +388,12 @@ fun AdminWhatsAppSection(
             confirmButton = {
                 Button(
                     onClick = {
-                        onUpdateRequest(req, "waiting_for_connection", adminNote)
+                        onUpdateRequest(req, "active", adminNote)
                         targetRequest = null
                     },
                     enabled = !isBusy,
-                    colors = ButtonDefaults.buttonColors(containerColor = StatusSuccess)
-                ) { Text("Approve (Waiting)") }
+                    colors = ButtonDefaults.buttonColors(containerColor = StatusSuccess, contentColor = Color(0xFF041D0C))
+                ) { Text("Accept & Pay ${formatTaka(whatsappTaskReward)}", fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

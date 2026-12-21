@@ -169,6 +169,7 @@ fun AdminPanelScreen(
                 )
                 1 -> AdminWhatsAppSection(
                     requests = whatsAppRequests,
+                    whatsappTaskReward = currentConfig.whatsappTaskReward,
                     isBusy = isBusy,
                     onUpdateRequest = adminVm::updateWhatsAppRequest,
                     onSendPairingCode = adminVm::sendWhatsAppPairingCode,
