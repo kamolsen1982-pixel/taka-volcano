@@ -237,16 +237,21 @@ fun WithdrawScreen(
                         ) {
                             Text(
                                 text = "My Wallet",
-                                color = PureWhite,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Medium
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = PureWhite
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = formatWalletBdt(available),
+                                style = MaterialTheme.typography.displayLarge.copy(
+                                    fontSize = 36.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.5).sp
+                                ),
                                 color = PureWhite,
-                                fontSize = 36.sp,
-                                fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("withdraw_available_balance")

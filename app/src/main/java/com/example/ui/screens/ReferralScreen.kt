@@ -61,6 +61,7 @@ import com.example.ui.theme.HeaderPinkGradient
 import com.example.ui.theme.HotPink
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LightPink
+import com.example.ui.theme.NavyText
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.RoseText
 import com.example.ui.theme.StatusSuccess
@@ -135,9 +136,12 @@ fun ReferralScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = formatTeamBdt(totalPromotionIncome),
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontSize = 38.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.5).sp
+                        ),
                         color = PureWhite,
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.Bold,
                         modifier = Modifier.testTag("team_total_promotion_income")
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -456,7 +460,7 @@ private fun MilestoneStepRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = RoseText)
+                Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = NavyText)
                 Text(amount, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = HotPink)
             }
             Spacer(modifier = Modifier.height(2.dp))

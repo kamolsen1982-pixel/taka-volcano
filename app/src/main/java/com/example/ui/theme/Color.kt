@@ -10,7 +10,8 @@ val SoftRosePink = Color(0xFFFFCFE6)
 val LightPink = Color(0xFFFFE5F1)
 val PastelPink = Color(0xFFFFF4F9)
 val PureWhite = Color(0xFFFFFFFF)
-val RoseText = Color(0xFF2D2630)
+val RoseText = Color(0xFF1F2438)
+val NavyText = Color(0xFF1E2D5F)
 val RoseGradientColors = listOf(HotPink, HotPinkSoft)
 val HeaderPinkGradient = listOf(Color(0xFFFF2088), Color(0xFFFF5AA6))
 val NavActiveTeal = Color(0xFF14B8A6)
@@ -32,8 +33,8 @@ val VolcanoGoldRich = Color(0xFFD91675)
 val VolcanoGoldContainer = SoftRosePink
 
 val TextWhite = RoseText
-val TextMuted = Color(0xFF776F7D)
-val TextSubtle = Color(0xFF9C93A3)
+val TextMuted = Color(0xFF6B7280)
+val TextSubtle = Color(0xFF9CA3AF)
 
 // Semantic Status Colors (high contrast on white & light pink surfaces)
 val StatusSuccess = Color(0xFF16A34A)

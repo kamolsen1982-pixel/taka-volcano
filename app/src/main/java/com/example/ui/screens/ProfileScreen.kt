@@ -71,6 +71,7 @@ import com.example.ui.theme.BabyPink
 import com.example.ui.theme.HeaderPinkGradient
 import com.example.ui.theme.HotPink
 import com.example.ui.theme.HotPinkSoft
+import com.example.ui.theme.NavyText
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.RoseText
 import com.example.ui.theme.StatusFailed
@@ -155,9 +156,11 @@ fun ProfileScreen(
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = profile?.fullName.orEmpty().ifBlank { "TAKA Member" },
-                    color = PureWhite,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = PureWhite
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
@@ -373,7 +376,7 @@ fun ProfileScreen(
                         .height(52.dp)
                         .testTag("logout_button")
                 ) {
-                    Text("Log Out", color = HotPink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Log Out", color = HotPink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 }
             }
         }
@@ -523,9 +526,11 @@ private fun MineMenuRow(
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = title,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Medium,
-            color = RoseText,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium
+            ),
+            color = NavyText,
             modifier = Modifier.weight(1f)
         )
         if (!trailingBadge.isNullOrBlank()) {

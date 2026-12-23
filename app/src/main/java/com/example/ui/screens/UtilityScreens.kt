@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,10 +25,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Check
@@ -39,6 +42,8 @@ import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -61,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -68,7 +74,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.AppConfig
 import com.example.data.AppNotification
@@ -86,7 +94,9 @@ import com.example.ui.components.formatTimestamp
 import com.example.ui.theme.BorderViolet
 import com.example.ui.theme.DeepBlack
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.NavyText
 import com.example.ui.theme.ObsidianSurface
+import com.example.ui.theme.PureWhite
 import com.example.ui.theme.StatusFailed
 import com.example.ui.theme.StatusPending
 import com.example.ui.theme.StatusSuccess
@@ -200,6 +210,7 @@ fun WhatsAppConnectScreen(
     }
     var showTutorialDialog by remember { mutableStateOf(false) }
     var showAuthModal by remember { mutableStateOf(false) }
+    var showWaitingModal by remember { mutableStateOf(false) }
     var codeCopied by remember { mutableStateOf(false) }
     var lastShownCode by remember { mutableStateOf("") }
 
@@ -216,11 +227,12 @@ fun WhatsAppConnectScreen(
         displayStatus in listOf("request_submitted", "pending_approval", "waiting_for_connection") &&
         !hasGenuineCode
 
-    // Automatically open the 3-step Authorization Code modal as soon as Admin sends a real code
+    // Close waiting modal & open the 3-step Authorization Code modal automatically when Admin sends a real code
     androidx.compose.runtime.LaunchedEffect(genuinePairingCode) {
         if (genuinePairingCode.isNotBlank() && genuinePairingCode != lastShownCode) {
             lastShownCode = genuinePairingCode
             codeCopied = false
+            showWaitingModal = false
             showAuthModal = true
         }
     }
@@ -238,6 +250,13 @@ fun WhatsAppConnectScreen(
         WhatsAppTutorialDialog(onDismiss = { showTutorialDialog = false })
     }
 
+    if (showWaitingModal && !hasGenuineCode && !isAuthorized) {
+        WhatsAppWaitingModal(
+            whatsappNumber = latestRequest?.whatsapp_number.orEmpty().ifBlank { "$countryCode$number" },
+            onDismiss = { showWaitingModal = false }
+        )
+    }
+
     if (showAuthModal && hasGenuineCode) {
         WhatsAppAuthCodeModal(
             pairingCode = genuinePairingCode,
@@ -252,267 +271,411 @@ fun WhatsAppConnectScreen(
 
     Scaffold(
         containerColor = DeepBlack,
-        topBar = { TakaTopBar(title = "WhatsApp Connect", onBack = onBack) }
+        topBar = { TakaTopBar(title = "${formatTaka(whatsappTaskReward)}/কাজ", onBack = onBack) }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Video-inspired Reward & Tutorial Header
-            TakaCard(borderColor = VolcanoGold.copy(alpha = 0.55f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "${formatTaka(whatsappTaskReward)} / Linked Task",
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.ExtraBold
-                            ),
-                            color = VolcanoGold
+            // Purple-to-Violet Hero Card (modeled on video frame 00:03 — real dynamic reward!)
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = Color.Transparent,
+                shadowElevation = 6.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFF8B7BFF), Color(0xFF6B5BFF))
+                            )
                         )
-                        Text(
-                            text = "Reward credited immediately once Admin verifies & taps Accept & Pay",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextMuted
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = { showTutorialDialog = true },
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, WhatsAppGreen.copy(alpha = 0.7f)),
-                        modifier = Modifier.height(48.dp).testTag("whatsapp_tutorial_button")
+                        .padding(horizontal = 18.dp, vertical = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "Auto-pilot after auth",
+                        color = PureWhite.copy(alpha = 0.92f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = formatTaka(whatsappTaskReward),
+                        style = MaterialTheme.typography.displayMedium.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 36.sp,
+                            letterSpacing = (-0.5).sp
+                        ),
+                        color = PureWhite
+                    )
+                    Text(
+                        text = "Per linked WhatsApp account",
+                        color = PureWhite.copy(alpha = 0.88f),
+                        fontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        androidx.compose.material3.Icon(Icons.Filled.MenuBook, contentDescription = null, tint = WhatsAppGreen, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Tutorial", color = WhatsAppGreen, fontWeight = FontWeight.Bold)
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = PureWhite.copy(alpha = 0.18f),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(Icons.Filled.Bolt, contentDescription = null, tint = Color(0xFFFFD54F), modifier = Modifier.size(16.dp))
+                                Column {
+                                    Text("Auto Sync", color = PureWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text("Every 4s live", color = PureWhite.copy(alpha = 0.82f), fontSize = 10.sp)
+                                }
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = PureWhite.copy(alpha = 0.18f),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(Icons.Filled.Savings, contentDescription = null, tint = Color(0xFFFFD54F), modifier = Modifier.size(16.dp))
+                                Column {
+                                    Text("Auto Credit", color = PureWhite, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text("On verification", color = PureWhite.copy(alpha = 0.82f), fontSize = 10.sp)
+                                }
+                            }
+                        }
                     }
                 }
             }
 
-            // Main WhatsApp Number & Live Pairing Code Card (modeled on the user's video & screenshot)
-            TakaCard(borderColor = if (hasGenuineCode) VolcanoGold.copy(alpha = 0.75f) else WhatsAppGreen.copy(alpha = 0.5f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Enter your WhatsApp number",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = TextWhite
-                        )
-                        if (latestRequest != null) {
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "Submitted: ${latestRequest.whatsapp_number}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
-                                color = WhatsAppGreen
-                            )
-                        }
-                    }
-                    StatusPill(displayStatus)
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                val fieldColors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = WhatsAppGreen,
-                    unfocusedBorderColor = BorderViolet,
-                    focusedTextColor = TextWhite,
-                    unfocusedTextColor = TextWhite,
-                    focusedLabelColor = WhatsAppGreen,
-                    unfocusedLabelColor = TextMuted,
-                    focusedContainerColor = DeepBlack,
-                    unfocusedContainerColor = DeepBlack
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = countryCode,
-                        onValueChange = { input ->
-                            countryCode = input.filter { it == '+' || it.isDigit() }.take(6)
-                        },
-                        label = { Text("Code") },
-                        singleLine = true,
-                        colors = fieldColors,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.width(96.dp).testTag("whatsapp_country_code_input")
-                    )
-                    OutlinedTextField(
-                        value = number,
-                        onValueChange = { number = it.filter(Char::isDigit).take(15) },
-                        label = { Text("Number") },
-                        trailingIcon = if (number.isNotEmpty()) {
-                            {
-                                androidx.compose.material3.IconButton(onClick = { number = "" }) {
-                                    Icon(Icons.Filled.DeleteOutline, contentDescription = "Clear number", tint = TextMuted)
-                                }
-                            }
-                        } else null,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        singleLine = true,
-                        colors = fieldColors,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f).testTag("whatsapp_number_input")
-                    )
-                }
-
-                if (isWaitingForAdmin) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    WhatsAppWaitingCard(whatsappNumber = latestRequest?.whatsapp_number.orEmpty())
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Live Pairing Code Box (tap to open full 3-step Authorization Code modal or copy)
+            // Dual Tutorial Gradient Cards (Video Tutorial | Image & Text Tutorial — matching frame 00:03)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = SurfaceElevated,
-                    border = BorderStroke(
-                        width = 1.5.dp,
-                        color = if (isAuthorized) StatusSuccess else if (hasGenuineCode) VolcanoGold else BorderViolet
-                    ),
+                    onClick = { showTutorialDialog = true },
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.Transparent,
+                    shadowElevation = 3.dp,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = hasGenuineCode) { showAuthModal = true }
-                        .testTag("whatsapp_pairing_code_box")
+                        .weight(1f)
+                        .height(100.dp)
+                        .testTag("whatsapp_tutorial_button")
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                        Text(
-                            text = if (hasGenuineCode) "Authorization code — tap to open / copy" else "Authorization code",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (isAuthorized) StatusSuccess else if (hasGenuineCode) VolcanoGold else TextMuted
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = when {
-                                    hasGenuineCode -> genuinePairingCode
-                                    isWaitingForAdmin -> "Waiting for Admin code…"
-                                    else -> "Not requested yet"
-                                },
-                                style = if (hasGenuineCode) {
-                                    MaterialTheme.typography.headlineSmall.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                } else {
-                                    MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = JetBrainsMonoFontFamily
-                                    )
-                                },
-                                color = if (isAuthorized) StatusSuccess else if (hasGenuineCode) VolcanoGold else TextMuted,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (hasGenuineCode) {
-                                Button(
-                                    onClick = copyCodeAction,
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (codeCopied || isAuthorized) StatusSuccess else VolcanoGold,
-                                        contentColor = Color.White
-                                    ),
-                                    modifier = Modifier
-                                        .height(48.dp)
-                                        .testTag("whatsapp_inline_copy_button")
-                                ) {
-                                    Icon(
-                                        imageVector = if (codeCopied) Icons.Filled.Check else Icons.Filled.ContentCopy,
-                                        contentDescription = "Copy Pairing Code",
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = if (codeCopied) "Copied" else "Copy",
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0xFF0A9E6F), Color(0xFF077050)))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(PureWhite),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.PlayArrow,
+                                    contentDescription = "Video Tutorial",
+                                    tint = Color(0xFF0A9E6F),
+                                    modifier = Modifier.size(26.dp)
+                                )
                             }
-                        }
-                        if (decodedFromLatest.second.isNotBlank()) {
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Admin note: ${decodedFromLatest.second}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = VolcanoPurpleBright
+                                text = "Video Tutorial",
+                                color = PureWhite,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Primary action / status pill button
-                when {
-                    hasGenuineCode -> {
-                        Button(
-                            onClick = { showAuthModal = true },
-                            shape = RoundedCornerShape(26.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isAuthorized) StatusSuccess else VolcanoPurple,
-                                contentColor = Color.White
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp)
-                                .testTag("whatsapp_copy_code_button")
-                        ) {
-                            Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (isAuthorized) "Authorized • View Code" else "Show & Copy Auth Code",
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = { onRequestLink(countryCode, number) },
-                            enabled = !isBusy && number.length >= 7,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, WhatsAppGreen.copy(alpha = 0.6f)),
-                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("whatsapp_get_code_button")
-                        ) {
-                            Text("Request New Code", color = WhatsAppGreen)
-                        }
-                    }
-                    else -> {
-                        Button(
-                            onClick = { onRequestLink(countryCode, number) },
-                            enabled = !isBusy && number.length >= 7,
-                            shape = RoundedCornerShape(26.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isWaitingForAdmin) VolcanoGold else WhatsAppGreen,
-                                contentColor = if (isWaitingForAdmin) Color.White else Color.White
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp)
-                                .testTag("whatsapp_get_code_button")
-                        ) {
-                            Text(
-                                text = if (isWaitingForAdmin) "Waiting for Admin Code…" else "Start Task",
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-
-                if (displayStatus != "disconnected") {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = onDisconnect,
-                        enabled = !isBusy,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, StatusFailed.copy(alpha = 0.6f)),
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                Surface(
+                    onClick = { showTutorialDialog = true },
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.Transparent,
+                    shadowElevation = 3.dp,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(100.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0xFF20BE6B), Color(0xFF139150)))),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.LinkOff, contentDescription = null, tint = StatusFailed, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Reset Local Status", color = StatusFailed)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Filled.MenuBook,
+                                contentDescription = "Image & Text Tutorial",
+                                tint = PureWhite,
+                                modifier = Modifier.size(34.dp)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Image & Text Tutorial",
+                                color = PureWhite,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
+                }
+            }
+
+            // Clean White "Enter your WhatsApp number" Card (matching frame 00:03)
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = PureWhite,
+                shadowElevation = 3.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Enter your WhatsApp number",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = NavyText
+                            )
+                            if (latestRequest != null) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Submitted: ${latestRequest.whatsapp_number}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                    color = WhatsAppGreen
+                                )
+                            }
+                        }
+                        StatusPill(displayStatus)
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    val fieldColors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0xFF6B5BFF),
+                        unfocusedBorderColor = Color(0xFFE5E7EB),
+                        focusedTextColor = NavyText,
+                        unfocusedTextColor = NavyText,
+                        focusedLabelColor = Color(0xFF6B5BFF),
+                        unfocusedLabelColor = TextMuted,
+                        focusedContainerColor = Color(0xFFF6F7FB),
+                        unfocusedContainerColor = Color(0xFFF6F7FB)
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = countryCode,
+                            onValueChange = { input ->
+                                countryCode = input.filter { it == '+' || it.isDigit() }.take(6)
+                            },
+                            label = { Text("Code") },
+                            singleLine = true,
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.width(96.dp).testTag("whatsapp_country_code_input")
+                        )
+                        OutlinedTextField(
+                            value = number,
+                            onValueChange = { number = it.filter(Char::isDigit).take(15) },
+                            label = { Text("Number") },
+                            trailingIcon = if (number.isNotEmpty()) {
+                                {
+                                    androidx.compose.material3.IconButton(onClick = { number = "" }) {
+                                        Icon(Icons.Filled.DeleteOutline, contentDescription = "Clear number", tint = TextMuted)
+                                    }
+                                }
+                            } else null,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            singleLine = true,
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).testTag("whatsapp_number_input")
+                        )
+                    }
+
+                    if (isWaitingForAdmin) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        WhatsAppWaitingCard(
+                            whatsappNumber = latestRequest?.whatsapp_number.orEmpty(),
+                            modifier = Modifier.clickable { showWaitingModal = true }
+                        )
+                    }
+
+                    if (hasGenuineCode) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFFF5F3FF),
+                            border = BorderStroke(1.2.dp, if (isAuthorized) StatusSuccess else Color(0xFF6B5BFF)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showAuthModal = true }
+                                .testTag("whatsapp_pairing_code_box")
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                                Text(
+                                    text = if (isAuthorized) "Authorized Code" else "Authorization code — tap to open steps",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isAuthorized) StatusSuccess else Color(0xFF6B5BFF)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = genuinePairingCode,
+                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.ExtraBold
+                                        ),
+                                        color = if (isAuthorized) StatusSuccess else Color(0xFF6B4BFF),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Button(
+                                        onClick = {
+                                            copyCodeAction()
+                                            launchWhatsAppChooser(context, genuinePairingCode)
+                                            showAuthModal = true
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (codeCopied || isAuthorized) StatusSuccess else Color(0xFF149E9C),
+                                            contentColor = Color.White
+                                        ),
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .testTag("whatsapp_inline_copy_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = if (codeCopied) Icons.Filled.Check else Icons.Filled.ContentCopy,
+                                            contentDescription = "Copy Pairing Code",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = if (codeCopied) "Copied" else "Copy",
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                                if (decodedFromLatest.second.isNotBlank()) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = "Admin note: ${decodedFromLatest.second}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = VolcanoPurpleBright
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Full-Width Primary "Start task" Button (matching frame 00:03!)
+            when {
+                hasGenuineCode -> {
+                    Button(
+                        onClick = { showAuthModal = true },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isAuthorized) StatusSuccess else Color(0xFF149E9C),
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .testTag("whatsapp_copy_code_button")
+                    ) {
+                        Icon(
+                            imageVector = if (isAuthorized) Icons.Filled.Check else Icons.Filled.ContentCopy,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (isAuthorized) "Authorized • View Code" else "Open 3-Step Auth Code",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            onRequestLink(countryCode, number)
+                            showWaitingModal = true
+                        },
+                        enabled = !isBusy && number.length >= 7,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, Color(0xFF6B5BFF).copy(alpha = 0.6f)),
+                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("whatsapp_get_code_button")
+                    ) {
+                        Text("Request New Code", color = Color(0xFF6B5BFF), fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                else -> {
+                    Button(
+                        onClick = {
+                            onRequestLink(countryCode, number)
+                            showWaitingModal = true
+                        },
+                        enabled = !isBusy && number.length >= 7,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF8B7BFF),
+                            contentColor = Color.White,
+                            disabledContainerColor = Color(0xFFD5D1F5),
+                            disabledContentColor = PureWhite
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .testTag("whatsapp_get_code_button")
+                    ) {
+                        Text(
+                            text = if (isWaitingForAdmin) "Waiting for Code…" else "Start task",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 16.sp
+                        )
+                    }
+                }
+            }
+
+            if (displayStatus != "disconnected") {
+                OutlinedButton(
+                    onClick = onDisconnect,
+                    enabled = !isBusy,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, StatusFailed.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Icon(Icons.Filled.LinkOff, contentDescription = null, tint = StatusFailed, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Reset Local Status", color = StatusFailed, fontWeight = FontWeight.Medium)
                 }
             }
 
@@ -573,12 +736,6 @@ fun WhatsAppConnectScreen(
                     )
                 }
                 Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = "Shows real verified SMS counts synced every 4 seconds. As soon as each SMS is verified by Admin / your official WhatsApp gateway, the count increases and the reward is automatically credited to your Main Balance.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextMuted
-                )
-                Spacer(modifier = Modifier.height(10.dp))
                 OutlinedButton(
                     onClick = onOpenSmsEarning,
                     shape = RoundedCornerShape(12.dp),
@@ -590,10 +747,6 @@ fun WhatsAppConnectScreen(
                     Text("Submit / View SMS Records", color = StatusSuccess, fontWeight = FontWeight.Bold)
                 }
             }
-
-            InfoNoticeBanner(
-                text = "When you tap Get Code, your number goes directly to the Admin Task Box. Once Admin submits your code, it appears automatically above — tap the code to copy it. Auto-refreshes every 4 seconds."
-            )
 
             // Status history
             Text("My Connection Requests (${requests.size})", style = MaterialTheme.typography.titleMedium, color = TextWhite)

@@ -54,6 +54,7 @@ import com.example.ui.theme.BabyPink
 import com.example.ui.theme.HeaderPinkGradient
 import com.example.ui.theme.HotPink
 import com.example.ui.theme.HotPinkSoft
+import com.example.ui.theme.NavyText
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.RoseText
 import com.example.ui.theme.TextMuted
@@ -284,9 +285,10 @@ fun HomeScreen(
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     text = formatBdtAmount(mainBalance),
-                                    style = MaterialTheme.typography.displaySmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 32.sp
+                                    style = MaterialTheme.typography.displayLarge.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 35.sp,
+                                        letterSpacing = (-0.5).sp
                                     ),
                                     color = PureWhite,
                                     maxLines = 1,
@@ -383,17 +385,17 @@ fun HomeScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(Icons.Filled.Star, contentDescription = null, tint = Color(0xFFFACC15), modifier = Modifier.size(16.dp))
-                        Text("Rating 4.8", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = RoseText)
+                        Text("Rating 4.8", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = NavyText)
                     }
                     Box(modifier = Modifier.width(1.dp).height(14.dp).background(Color(0xFFE5DDE8)))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(Icons.Filled.Bolt, contentDescription = null, tint = Color(0xFFFACC15), modifier = Modifier.size(16.dp))
-                        Text("Fast Arrival", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = RoseText)
+                        Text("Fast Arrival", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = NavyText)
                     }
                     Box(modifier = Modifier.width(1.dp).height(14.dp).background(Color(0xFFE5DDE8)))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(Icons.Filled.Shield, contentDescription = null, tint = Color(0xFF60A5FA), modifier = Modifier.size(15.dp))
-                        Text("Safe & Reliable", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = RoseText)
+                        Text("Safe & Reliable", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = NavyText)
                     }
                 }
             }
@@ -459,9 +461,11 @@ fun HomeScreen(
                     ) {
                         Text(
                             text = "${formatTakaShort(whatsappTaskReward)}/কাজ",
-                            color = HotPink,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 19.sp
+                            ),
+                            color = HotPink
                         )
                         if (whatsappStatus != "disconnected") {
                             Text(
