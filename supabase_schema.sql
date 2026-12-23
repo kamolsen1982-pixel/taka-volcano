@@ -368,9 +368,77 @@ begin
 end;
 $$;
 
+create or replace function public.tv_auto_credit_daily_bonuses(p_user_id text)
+returns void
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+    v_day text := to_char(now() at time zone 'Asia/Dhaka', 'YYYYMMDD');
+    v_sms bigint := 0;
+    v_wa bigint := 0;
+    v_total bigint := 0;
+    v_tx_id text;
+    v_tiers int[] := array[100, 500, 1000];
+    v_rewards double precision[] := array[50, 250, 1000];
+    i int;
+begin
+    select coalesce(sum(delivered_count), 0) into v_sms
+    from public.tv_sms_records
+    where user_id = p_user_id
+      and status = 'approved'
+      and to_char(updated_at at time zone 'Asia/Dhaka', 'YYYYMMDD') = v_day;
+
+    select count(*) into v_wa
+    from public.tv_whatsapp_requests
+    where user_id = p_user_id
+      and request_status = 'active'
+      and to_char(updated_at at time zone 'Asia/Dhaka', 'YYYYMMDD') = v_day;
+
+    v_total := v_sms + v_wa;
+
+    for i in 1..3 loop
+        if v_total >= v_tiers[i] then
+            v_tx_id := 'daily_' || v_day || '_' || v_tiers[i]::text || '_' || p_user_id;
+            insert into public.tv_transactions (id, user_id, type, amount, title, status, reference_id)
+            values (
+                v_tx_id,
+                p_user_id,
+                'daily_bonus',
+                v_rewards[i],
+                'Daily Bonus (Complete ' || v_tiers[i]::text || ')',
+                'completed',
+                'daily_' || v_day || '_' || v_tiers[i]::text
+            )
+            on conflict (id) do nothing;
+
+            if found then
+                update public.tv_wallets
+                set main_balance = main_balance + v_rewards[i],
+                    task_earnings = task_earnings + v_rewards[i],
+                    updated_at = now()
+                where user_id = p_user_id;
+
+                insert into public.tv_notifications (id, user_id, title, message, type)
+                values (
+                    v_tx_id,
+                    p_user_id,
+                    'Daily Bonus Credited!',
+                    'Congratulations! You reached ' || v_tiers[i]::text || ' completed today. ৳' || floor(v_rewards[i])::text || ' has been added to your Main Balance.',
+                    'daily_bonus'
+                )
+                on conflict (id) do nothing;
+            end if;
+        end if;
+    end loop;
+end;
+$$;
+
 revoke all on function public.tv_require_user(text) from public, anon, authenticated;
 revoke all on function public.tv_require_admin(text) from public, anon, authenticated;
 revoke all on function public.tv_log_admin(text, text, text, text) from public, anon, authenticated;
+revoke all on function public.tv_auto_credit_daily_bonuses(text) from public, anon, authenticated;
 
 -- ---------- AUTH RPCs ----------
 
@@ -604,6 +672,7 @@ declare
 begin
     v_user := public.tv_require_user(p_token);
     update public.tv_users set last_seen_at = now() where user_id = v_user.user_id;
+    perform public.tv_auto_credit_daily_bonuses(v_user.user_id);
 
     select jsonb_build_object(
         'user_id', w.user_id,
@@ -1292,6 +1361,10 @@ begin
         values ('sms_' || v_rec.id, v_rec.user_id, 'sms_reward', v_reward, 'SMS Reward (' || v_del::text || ' delivered)', 'completed', v_rec.id);
     end if;
 
+    if v_safe = 'approved' then
+        perform public.tv_auto_credit_daily_bonuses(v_rec.user_id);
+    end if;
+
     insert into public.tv_notifications (id, user_id, title, message, type)
     values (
         'sms_' || v_rec.id,
@@ -1560,6 +1633,7 @@ begin
                 v_paid_now := true;
             end if;
         end if;
+        perform public.tv_auto_credit_daily_bonuses(v_req.user_id);
     end if;
 
     insert into public.tv_notifications (id, user_id, title, message, type)

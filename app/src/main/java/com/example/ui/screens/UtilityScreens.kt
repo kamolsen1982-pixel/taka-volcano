@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DoneAll
@@ -407,12 +408,28 @@ fun WhatsAppConnectScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             if (hasGenuineCode) {
-                                Icon(
-                                    imageVector = Icons.Filled.ContentCopy,
-                                    contentDescription = "Copy Pairing Code",
-                                    tint = if (isAuthorized) StatusSuccess else VolcanoGold,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                Button(
+                                    onClick = copyCodeAction,
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (codeCopied || isAuthorized) StatusSuccess else VolcanoGold,
+                                        contentColor = Color(0xFF1A1200)
+                                    ),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("whatsapp_inline_copy_button")
+                                ) {
+                                    Icon(
+                                        imageVector = if (codeCopied) Icons.Filled.Check else Icons.Filled.ContentCopy,
+                                        contentDescription = "Copy Pairing Code",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = if (codeCopied) "Copied" else "Copy",
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                         if (decodedFromLatest.second.isNotBlank()) {

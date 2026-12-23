@@ -268,14 +268,42 @@ fun ReferralScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text("Your Unique Referral ID", style = MaterialTheme.typography.labelMedium, color = TextMuted)
-                Text(
-                    text = myCode,
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = VolcanoGold
-                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = myCode,
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = VolcanoGold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cb.setPrimaryClip(ClipData.newPlainText("TAKA volcano Referral Code", myCode))
+                            onMessage("Referral code copied: $myCode")
+                        },
+                        enabled = myCode != "PENDING",
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = VolcanoGold,
+                            contentColor = Color(0xFF1A1200)
+                        ),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("copy_referral_code_button")
+                    ) {
+                        Icon(Icons.Filled.ContentCopy, contentDescription = "Copy referral code", modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Copy Code", fontWeight = FontWeight.Bold)
+                    }
+                }
                 Spacer(modifier = Modifier.height(10.dp))
                 Text("Unique Referral Link", style = MaterialTheme.typography.labelMedium, color = TextMuted)
                 Spacer(modifier = Modifier.height(4.dp))

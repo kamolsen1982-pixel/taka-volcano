@@ -427,6 +427,25 @@ private fun AuthenticatedApp(
         smsToday + waToday
     }
 
+    val creditedDailyTiers = remember(transactions) {
+        val now = java.util.Calendar.getInstance()
+        val y = now.get(java.util.Calendar.YEAR)
+        val d = now.get(java.util.Calendar.DAY_OF_YEAR)
+        val cal = java.util.Calendar.getInstance()
+        transactions.mapNotNull { tx ->
+            if (tx.type != "daily_bonus") return@mapNotNull null
+            val dt = tx.createdAt?.toDate() ?: return@mapNotNull null
+            cal.time = dt
+            if (cal.get(java.util.Calendar.YEAR) != y || cal.get(java.util.Calendar.DAY_OF_YEAR) != d) return@mapNotNull null
+            when {
+                tx.id.contains("_1000_") || tx.referenceId.endsWith("_1000") -> 1000
+                tx.id.contains("_500_") || tx.referenceId.endsWith("_500") -> 500
+                tx.id.contains("_100_") || tx.referenceId.endsWith("_100") -> 100
+                else -> null
+            }
+        }.toSet()
+    }
+
     LaunchedEffect(currentRoute, isAdmin, showQuickWhatsAppModal) {
         if (currentRoute == Routes.ADMIN_PANEL && isAdmin) {
             adminVm.refreshOverview(silent = false)
@@ -568,6 +587,7 @@ private fun AuthenticatedApp(
                         wallet = wallet,
                         todayEarnings = todayEarnings,
                         completedTodayCount = completedTodayCount,
+                        creditedDailyTiers = creditedDailyTiers,
                         smsRewardRate = appConfig.smsRewardRate,
                         whatsappTaskReward = appConfig.whatsappTaskReward,
                         whatsappStatus = profile.whatsappStatus,
@@ -581,7 +601,8 @@ private fun AuthenticatedApp(
                         onQuickWhatsAppClick = { showQuickWhatsAppModal = true },
                         onTasksClick = { navController.navigate(Routes.TASKS) },
                         onSmsEarningClick = { navController.navigate(Routes.SMS_EARNING) },
-                        onNotificationClick = { navController.navigate(Routes.NOTIFICATIONS) }
+                        onNotificationClick = { navController.navigate(Routes.NOTIFICATIONS) },
+                        onMessage = ::showToast
                     )
                 }
 

@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -27,6 +30,7 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
@@ -83,6 +87,7 @@ fun HomeScreen(
     wallet: Wallet?,
     todayEarnings: Double,
     completedTodayCount: Long,
+    creditedDailyTiers: Set<Int> = emptySet(),
     smsRewardRate: Double,
     whatsappTaskReward: Double,
     whatsappStatus: String,
@@ -96,7 +101,8 @@ fun HomeScreen(
     onQuickWhatsAppClick: () -> Unit,
     onTasksClick: () -> Unit,
     onSmsEarningClick: () -> Unit,
-    onNotificationClick: () -> Unit
+    onNotificationClick: () -> Unit,
+    onMessage: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val mainBalance = wallet?.mainBalance ?: 0.0
@@ -448,7 +454,7 @@ fun HomeScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = TextWhite.copy(alpha = 0.9f)
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = launchShare,
                             shape = RoundedCornerShape(999.dp),
@@ -460,23 +466,40 @@ fun HomeScreen(
                         ) {
                             Text("Share", fontWeight = FontWeight.Bold)
                         }
+                        if (referralCode.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = {
+                                    val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cb.setPrimaryClip(ClipData.newPlainText("TAKA volcano Referral Code", referralCode))
+                                    onMessage("Referral code copied: $referralCode")
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                border = BorderStroke(1.dp, VolcanoGold),
+                                modifier = Modifier.height(48.dp).testTag("home_banner_copy_code_button")
+                            ) {
+                                Icon(Icons.Filled.ContentCopy, contentDescription = "Copy referral code", tint = VolcanoGold, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Copy Code", color = VolcanoGold, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
                         OutlinedButton(
                             onClick = onMyTeamClick,
                             shape = RoundedCornerShape(999.dp),
                             border = BorderStroke(1.dp, TextWhite.copy(alpha = 0.85f)),
                             modifier = Modifier.height(48.dp).testTag("home_banner_team_button")
                         ) {
-                            Text("My Team", color = TextWhite, fontWeight = FontWeight.Bold)
+                            Text("Team", color = TextWhite, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
                 }
             }
         }
 
-        // Daily WhatsApp Bonus Milestone Card (live Supabase progress)
+        // Daily WhatsApp Bonus Milestone Card (live Supabase progress & auto-credit)
         item {
             DailyWhatsAppBonusCard(
                 completedToday = completedTodayCount,
+                creditedTodayTiers = creditedDailyTiers,
                 onStartTaskClick = onQuickWhatsAppClick,
                 modifier = Modifier.testTag("home_daily_bonus_card")
             )

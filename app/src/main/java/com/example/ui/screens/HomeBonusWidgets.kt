@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
@@ -266,6 +267,7 @@ private val dailyBonusMilestones = listOf(
 @Composable
 fun DailyWhatsAppBonusCard(
     completedToday: Long,
+    creditedTodayTiers: Set<Int> = emptySet(),
     onStartTaskClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -278,7 +280,7 @@ fun DailyWhatsAppBonusCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Daily WhatsApp Bonus",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -289,6 +291,11 @@ fun DailyWhatsAppBonusCard(
                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
                     color = VolcanoGold
                 )
+                Text(
+                    text = "Auto-credited to Main Balance once target is met",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = StatusSuccess
+                )
             }
             TextButton(onClick = onStartTaskClick) {
                 Text("View Task", color = WhatsAppGreen, fontWeight = FontWeight.Bold)
@@ -298,7 +305,8 @@ fun DailyWhatsAppBonusCard(
         Spacer(modifier = Modifier.height(6.dp))
 
         dailyBonusMilestones.forEach { milestone ->
-            val unlocked = completedToday >= milestone.target
+            val credited = milestone.target in creditedTodayTiers
+            val unlocked = completedToday >= milestone.target || credited
             val progress = (completedToday.toFloat() / milestone.target.toFloat()).coerceIn(0f, 1f)
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -342,7 +350,11 @@ fun DailyWhatsAppBonusCard(
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = if (unlocked) "Unlocked" else "Locked",
+                                text = when {
+                                    credited -> "Credited"
+                                    unlocked -> "Unlocked"
+                                    else -> "Locked"
+                                },
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = if (unlocked) StatusSuccess else TextMuted
                             )
@@ -394,6 +406,7 @@ fun QuickWhatsAppTaskDialog(
     val (pairingCode, cleanNote) = remember(latestRequest?.admin_note) {
         WhatsAppCodeCodec.decode(latestRequest?.admin_note.orEmpty())
     }
+    var codeCopied by remember(pairingCode) { mutableStateOf(false) }
     val hasCode = pairingCode.isNotBlank()
     val isAuthorized = displayStatus == "active"
     val isWaitingForAdmin = latestRequest != null &&
@@ -404,7 +417,8 @@ fun QuickWhatsAppTaskDialog(
         if (hasCode) {
             val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cb.setPrimaryClip(ClipData.newPlainText("WhatsApp Pairing Code", pairingCode))
-            onMessage("Copied $pairingCode")
+            codeCopied = true
+            onMessage("Copied code: $pairingCode")
         }
     }
 
@@ -531,7 +545,7 @@ fun QuickWhatsAppTaskDialog(
                     }
                 }
 
-                // Live Pairing Code — tap to copy
+                // Live Pairing Code with explicit Copy button
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = DeepBlack,
@@ -550,12 +564,15 @@ fun QuickWhatsAppTaskDialog(
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                         Text(
-                            text = if (hasCode) "Pairing code — tap to copy" else "Pairing code",
+                            text = if (hasCode) "Pairing code — tap Copy button" else "Pairing code",
                             style = MaterialTheme.typography.labelMedium,
                             color = if (isAuthorized) StatusSuccess else if (hasCode) VolcanoGold else TextMuted
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Text(
                                 text = when {
                                     hasCode -> pairingCode
@@ -574,12 +591,28 @@ fun QuickWhatsAppTaskDialog(
                                 modifier = Modifier.weight(1f)
                             )
                             if (hasCode) {
-                                Icon(
-                                    Icons.Filled.ContentCopy,
-                                    contentDescription = "Copy Code",
-                                    tint = if (isAuthorized) StatusSuccess else VolcanoGold,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                Button(
+                                    onClick = copyCode,
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (codeCopied || isAuthorized) StatusSuccess else VolcanoGold,
+                                        contentColor = Color(0xFF1A1200)
+                                    ),
+                                    modifier = Modifier
+                                        .height(48.dp)
+                                        .testTag("quick_whatsapp_copy_button")
+                                ) {
+                                    Icon(
+                                        imageVector = if (codeCopied) Icons.Filled.Check else Icons.Filled.ContentCopy,
+                                        contentDescription = "Copy pairing code",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = if (codeCopied) "Copied" else "Copy",
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                         if (cleanNote.isNotBlank()) {
@@ -589,7 +622,7 @@ fun QuickWhatsAppTaskDialog(
                     }
                 }
 
-                // Action Pill Button (Start task → Sending… → Waiting for WhatsApp… → Authorized)
+                // Action Pill Button (Start task → Sending… → Copy Code → Waiting for WhatsApp… → Authorized)
                 Button(
                     onClick = {
                         when {
@@ -602,12 +635,13 @@ fun QuickWhatsAppTaskDialog(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = when {
                             isAuthorized -> StatusSuccess
+                            hasCode && !codeCopied -> WhatsAppGreen
                             hasCode -> VolcanoPurple
                             isWaitingForAdmin -> VolcanoGold
                             else -> WhatsAppGreen
                         },
                         contentColor = when {
-                            hasCode && !isAuthorized -> TextWhite
+                            hasCode && codeCopied && !isAuthorized -> TextWhite
                             isWaitingForAdmin -> Color(0xFF1A1200)
                             else -> Color(0xFF041D0C)
                         }
@@ -626,9 +660,14 @@ fun QuickWhatsAppTaskDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Sending…", fontWeight = FontWeight.Bold)
                     } else {
+                        if (hasCode && !isAuthorized && !codeCopied) {
+                            Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
                         Text(
                             text = when {
                                 isAuthorized -> "Authorized • Reward Paid"
+                                hasCode && !codeCopied -> "Copy Code ($pairingCode)"
                                 hasCode -> "Waiting for WhatsApp…"
                                 isWaitingForAdmin -> "Waiting for Admin code…"
                                 else -> "Start task"
