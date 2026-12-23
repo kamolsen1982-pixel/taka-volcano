@@ -171,7 +171,7 @@ data class AdminLog(
 
 data class AppConfig(
     val id: String = "settings",
-    val welcomeBonus: Double = 100.0,
+    val welcomeBonus: Double = 80.0,
     val referralBonus: Double = 50.0,
     val smsRewardRate: Double = 2.0,
     val minWithdrawal: Double = 250.0,

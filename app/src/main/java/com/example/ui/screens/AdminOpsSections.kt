@@ -477,7 +477,7 @@ fun AdminConfigSection(
                 onClick = {
                     onSave(
                         AppConfig(
-                            welcomeBonus = welcome.toDoubleOrNull() ?: 100.0,
+                            welcomeBonus = welcome.toDoubleOrNull() ?: 80.0,
                             referralBonus = referral.toDoubleOrNull() ?: 50.0,
                             smsRewardRate = smsRate.toDoubleOrNull() ?: 2.0,
                             minWithdrawal = minWd.toDoubleOrNull() ?: 250.0,

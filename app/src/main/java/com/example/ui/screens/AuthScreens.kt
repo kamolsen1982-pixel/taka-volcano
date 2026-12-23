@@ -426,7 +426,7 @@ fun AuthLandingScreen(
                                             )
                                             isBusy = false
                                             result.onSuccess {
-                                                onAuthCompleted(true, "Welcome to TAKA volcano! ৳100 Welcome Bonus credited.")
+                                                onAuthCompleted(true, "Welcome to TAKA volcano! ৳80 Welcome Bonus credited.")
                                             }.onFailure { err ->
                                                 errorMessage = err.message ?: "Registration failed."
                                             }

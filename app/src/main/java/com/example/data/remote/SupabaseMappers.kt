@@ -65,7 +65,7 @@ fun JSONObject.toWallet(): Wallet {
 
 fun JSONObject.toAppConfig(): AppConfig = AppConfig(
     id = optString("id", "settings"),
-    welcomeBonus = optDouble("welcome_bonus", 100.0),
+    welcomeBonus = optDouble("welcome_bonus", 80.0),
     referralBonus = optDouble("referral_bonus", 50.0),
     smsRewardRate = optDouble("sms_reward_rate", 2.0),
     minWithdrawal = optDouble("min_withdrawal", 250.0),

@@ -10,7 +10,7 @@ create extension if not exists pgcrypto with schema extensions;
 
 create table if not exists public.tv_app_config (
     id text primary key,
-    welcome_bonus double precision not null default 100,
+    welcome_bonus double precision not null default 80,
     referral_bonus double precision not null default 50,
     sms_reward_rate double precision not null default 2,
     min_withdrawal double precision not null default 250,
@@ -507,8 +507,8 @@ begin
         v_role := 'admin';
     end if;
 
-    select coalesce(welcome_bonus, 100) into v_welcome from public.tv_app_config where id = 'settings';
-    v_welcome := coalesce(v_welcome, 100);
+    select coalesce(welcome_bonus, 80) into v_welcome from public.tv_app_config where id = 'settings';
+    v_welcome := coalesce(v_welcome, 80);
 
     v_uid := 'TV_' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 16));
     v_my_ref := 'TV' || upper(right(v_uid, 6));

@@ -5,9 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,19 +15,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,36 +43,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.R
+import androidx.compose.ui.unit.sp
 import com.example.data.ReferralRecord
 import com.example.data.ReferralReward
 import com.example.data.UserProfile
 import com.example.ui.components.EmptyStateView
-import com.example.ui.components.StatTile
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TakaCard
 import com.example.ui.components.formatTaka
 import com.example.ui.components.formatTimestamp
-import com.example.ui.theme.BorderViolet
-import com.example.ui.theme.DeepBlack
+import com.example.ui.theme.BabyPink
+import com.example.ui.theme.HeaderPinkGradient
+import com.example.ui.theme.HotPink
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.ObsidianSurface
-import com.example.ui.theme.StatusPending
+import com.example.ui.theme.LightPink
+import com.example.ui.theme.PureWhite
+import com.example.ui.theme.RoseText
 import com.example.ui.theme.StatusSuccess
-import com.example.ui.theme.SurfaceElevated
 import com.example.ui.theme.TextMuted
-import com.example.ui.theme.TextWhite
-import com.example.ui.theme.VolcanoGold
-import com.example.ui.theme.VolcanoPurple
-import com.example.ui.theme.VolcanoPurpleBright
-import com.example.ui.theme.VolcanoPurpleContainer
+import java.text.DecimalFormat
+
+private fun formatTeamBdt(amount: Double): String = "${DecimalFormat("#,##0.0").format(amount)} BDT"
 
 @Composable
 fun ReferralScreen(
@@ -92,393 +85,400 @@ fun ReferralScreen(
 
     val totalReferrals = referrals.size
     val eligibleReferrals = referrals.count { it.bonusCredited || it.status == "eligible" }
-    val pendingReferrals = referrals.count { it.status == "pending" && !it.bonusCredited }
     val totalPromotionIncome = if (referralRewards.isNotEmpty()) {
         referralRewards.filter { it.status == "credited" }.sumOf { it.bonusAmount }
     } else {
         referrals.filter { it.bonusCredited }.sumOf { it.bonusAmount }
     }
 
-    val nextMilestoneTarget = when {
-        eligibleReferrals < 5 -> 5
-        eligibleReferrals < 10 -> 10
-        eligibleReferrals < 25 -> 25
-        else -> 50
-    }
-    val progressFraction = (eligibleReferrals.toFloat() / nextMilestoneTarget.toFloat()).coerceIn(0f, 1f)
-
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(DeepBlack),
-        contentPadding = PaddingValues(16.dp),
+            .background(BabyPink),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item {
-            Text(
-                text = "Team",
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                color = TextWhite
-            )
-        }
-
-        // Hero Banner: Total Promotion Income & Max Referral Reward
+        // Curved Hot-Pink Header: Total promotion income (matches Screenshot 2 left)
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .border(1.dp, VolcanoGold.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                    .background(Brush.horizontalGradient(HeaderPinkGradient))
+                    .padding(vertical = 26.dp, horizontal = 16.dp)
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_referral_network_1797738032837),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize()
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 30.dp, y = (-30).dp)
+                        .size(100.dp)
+                        .clip(CircleShape)
+                        .background(PureWhite.copy(alpha = 0.16f))
                 )
                 Box(
                     modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(DeepBlack.copy(alpha = 0.88f), VolcanoPurpleContainer.copy(alpha = 0.94f))
-                            )
-                        )
+                        .align(Alignment.BottomStart)
+                        .offset(x = (-30).dp, y = 30.dp)
+                        .size(90.dp)
+                        .clip(CircleShape)
+                        .background(PureWhite.copy(alpha = 0.14f))
                 )
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = VolcanoGold
-                    ) {
-                        Text(
-                            text = "MAXIMUM REFERRAL REWARD: ${formatTaka(referralBonusAmount)} / FRIEND",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Text(
-                        text = "Total Promotion Income",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = TextMuted
+                        text = "Total promotion income",
+                        color = PureWhite.copy(alpha = 0.92f),
+                        fontSize = 15.sp
                     )
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = formatTaka(totalPromotionIncome),
-                        style = MaterialTheme.typography.displayMedium.copy(
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = VolcanoGold,
+                        text = formatTeamBdt(totalPromotionIncome),
+                        color = PureWhite,
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.Bold,
                         modifier = Modifier.testTag("team_total_promotion_income")
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "When a referred friend registers, completes eligible activities, and successfully receives their first approved withdrawal, you automatically earn ${formatTaka(referralBonusAmount)}. Duplicate rewards are prevented.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextWhite.copy(alpha = 0.9f)
-                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = PureWhite.copy(alpha = 0.25f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Filled.CardGiftcard, contentDescription = null, tint = Color(0xFFFFD54F), modifier = Modifier.size(16.dp))
+                            Text(
+                                text = "Max per friend ${formatTeamBdt(referralBonusAmount)}",
+                                color = PureWhite,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
                 }
             }
         }
 
-        // Referral Progress Bar
+        // Reward Milestones Card (vertical numbered steps matching Screenshot 2 left)
         item {
-            TakaCard(containerColor = ObsidianSurface, borderColor = BorderViolet) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = PureWhite,
+                shadowElevation = 3.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text(
-                        text = "Referral Progress",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = TextWhite
+                    Column {
+                        Text(
+                            text = "Reward Milestones",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontSize = 17.sp),
+                            color = RoseText
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Max per friend ${formatTeamBdt(referralBonusAmount)}",
+                            fontSize = 12.sp,
+                            color = HotPink,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    MilestoneStepRow(
+                        badgeText = "1",
+                        badgeColor = StatusSuccess,
+                        title = "Friend Send Reward",
+                        subtitle = "Friend registers with your link & receives ৳80 welcome bonus",
+                        amount = formatTeamBdt(0.0),
+                        current = totalReferrals,
+                        total = totalReferrals.coerceAtLeast(1),
+                        countLabel = "$totalReferrals/$totalReferrals",
+                        showConnector = true
                     )
-                    Text(
-                        text = "$eligibleReferrals / $nextMilestoneTarget eligible",
-                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
-                        color = VolcanoGold
+
+                    MilestoneStepRow(
+                        badgeText = "2",
+                        badgeColor = Color(0xFF7C3AED),
+                        title = "Friend Withdrawal Reward",
+                        subtitle = "Friend's first approved Nagad withdrawal completed",
+                        amount = formatTeamBdt(referralBonusAmount),
+                        current = eligibleReferrals,
+                        total = totalReferrals.coerceAtLeast(1),
+                        countLabel = "$eligibleReferrals/$totalReferrals",
+                        showConnector = lifetimeShareEnabled
                     )
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                LinearProgressIndicator(
-                    progress = { progressFraction },
-                    color = VolcanoGold,
-                    trackColor = SurfaceElevated,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(10.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .testTag("team_referral_progress")
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatTile("Total Team", "$totalReferrals", VolcanoPurpleBright, Modifier.weight(1f))
-                    StatTile("Qualified", "$eligibleReferrals", StatusSuccess, Modifier.weight(1f))
-                    StatTile("Pending", "$pendingReferrals", StatusPending, Modifier.weight(1f))
+
+                    if (lifetimeShareEnabled) {
+                        MilestoneStepRow(
+                            badgeText = "∞",
+                            badgeColor = Color(0xFF14B8A6),
+                            title = "Lifetime Share",
+                            subtitle = "Enabled by Admin — earn ongoing promotional share rewards",
+                            amount = "ACTIVE",
+                            current = 1,
+                            total = 1,
+                            countLabel = "ON",
+                            showConnector = false
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Max earn per friend", fontSize = 13.sp, color = TextMuted)
+                        Text(
+                            text = formatTeamBdt(referralBonusAmount),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = HotPink
+                        )
+                    }
                 }
             }
         }
 
-        // Reward Milestones Section
+        // Invite friends and earn money Card (matching Screenshot 2 left bottom)
         item {
-            Text(
-                text = "Reward Milestones",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = TextWhite
-            )
-        }
-
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                MilestoneRowCard(
-                    icon = Icons.Filled.CardGiftcard,
-                    title = "Friend Send Reward",
-                    subtitle = "Friend registers using your link & receives their ৳100 welcome bonus",
-                    badge = "STEP 1",
-                    accent = VolcanoPurpleBright
-                )
-                MilestoneRowCard(
-                    icon = Icons.Filled.Payments,
-                    title = "Friend Withdrawal Reward",
-                    subtitle = "Friend completes eligible tasks & receives first paid Nagad withdrawal",
-                    badge = formatTaka(referralBonusAmount),
-                    accent = VolcanoGold
-                )
-                if (lifetimeShareEnabled) {
-                    MilestoneRowCard(
-                        icon = Icons.Filled.AllInclusive,
-                        title = "Lifetime Share",
-                        subtitle = "Enabled by Admin — earn ongoing promotional share rewards from eligible team activity",
-                        badge = "ACTIVE",
-                        accent = StatusSuccess
-                    )
-                }
-            }
-        }
-
-        // Invite Friends and Earn Money
-        item {
-            TakaCard(containerColor = ObsidianSurface, borderColor = VolcanoPurpleBright.copy(alpha = 0.45f)) {
-                Text(
-                    text = "Invite Friends and Earn Money",
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = TextWhite
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("Your Unique Referral ID", style = MaterialTheme.typography.labelMedium, color = TextMuted)
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = PureWhite,
+                shadowElevation = 3.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
                     Text(
-                        text = myCode,
-                        style = MaterialTheme.typography.headlineSmall.copy(
+                        text = "Invite friends and earn money",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontSize = 17.sp),
+                        color = RoseText
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Code: $myCode",
+                        style = MaterialTheme.typography.labelLarge.copy(
                             fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = VolcanoGold,
-                        modifier = Modifier.weight(1f)
+                        color = HotPink
                     )
-                    Button(
-                        onClick = {
-                            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cb.setPrimaryClip(ClipData.newPlainText("TAKA volcano Referral Code", myCode))
-                            onMessage("Referral code copied: $myCode")
-                        },
-                        enabled = myCode != "PENDING",
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = VolcanoGold,
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("copy_referral_code_button")
-                    ) {
-                        Icon(Icons.Filled.ContentCopy, contentDescription = "Copy referral code", modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Copy Code", fontWeight = FontWeight.Bold)
-                    }
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                Text("Unique Referral Link", style = MaterialTheme.typography.labelMedium, color = TextMuted)
-                Spacer(modifier = Modifier.height(4.dp))
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = SurfaceElevated,
-                    border = BorderStroke(1.dp, BorderViolet),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = referralLink,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
-                        color = TextWhite,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cb.setPrimaryClip(ClipData.newPlainText("TAKA volcano Referral Link", referralLink))
-                            onMessage("Referral link copied!")
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, VolcanoPurpleBright),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("copy_referral_link_button")
+                    // Link Box + Bright Hot-Pink Copy Icon Button
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFF6F1F5),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp), tint = VolcanoPurpleBright)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Copy Link", color = TextWhite)
-                    }
-                    Button(
-                        onClick = {
-                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(
-                                    Intent.EXTRA_TEXT,
-                                    com.example.util.ReferralLinks.shareMessage(myCode)
-                                )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = referralLink,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                color = RoseText,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                onClick = {
+                                    val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cb.setPrimaryClip(ClipData.newPlainText("TAKA volcano Referral Link", referralLink))
+                                    onMessage("Referral link copied!")
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = HotPink,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("copy_referral_link_button")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Filled.ContentCopy, contentDescription = "Copy Link", tint = PureWhite, modifier = Modifier.size(20.dp))
+                                }
                             }
-                            context.startActivity(Intent.createChooser(sendIntent, "Share Referral Link"))
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = VolcanoPurple, contentColor = Color.White),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("share_referral_link_button")
-                    ) {
-                        Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Share Link")
+                        }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(10.dp))
-                OutlinedButton(
-                    onClick = onInstallAppClick,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, VolcanoGold.copy(alpha = 0.6f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    Icon(Icons.Filled.Download, contentDescription = null, tint = VolcanoGold, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("DOWNLOAD APP (Official APK)", color = VolcanoGold)
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cb.setPrimaryClip(ClipData.newPlainText("TAKA volcano Referral Code", myCode))
+                                onMessage("Referral code copied: $myCode")
+                            },
+                            enabled = myCode != "PENDING",
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, HotPink),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("copy_referral_code_button")
+                        ) {
+                            Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = HotPink, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Copy Code", color = HotPink, fontWeight = FontWeight.Bold)
+                        }
+                        Button(
+                            onClick = {
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, com.example.util.ReferralLinks.shareMessage(myCode))
+                                }
+                                context.startActivity(Intent.createChooser(sendIntent, "Share Referral Link"))
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = HotPink, contentColor = PureWhite),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("share_referral_link_button")
+                        ) {
+                            Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Share Link", fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }
 
-        // Team History
+        // Real Referral Team List
         item {
             Text(
                 text = "My Team (${referrals.size})",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = TextWhite
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = RoseText,
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
 
         if (referrals.isEmpty()) {
             item {
-                TakaCard {
-                    EmptyStateView(
-                        icon = Icons.Filled.Group,
-                        title = "No team members yet",
-                        subtitle = "Share your unique link above. Self-referrals and duplicate accounts are blocked automatically."
-                    )
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    TakaCard(borderColor = LightPink) {
+                        EmptyStateView(
+                            icon = Icons.Filled.Group,
+                            title = "No team members yet",
+                            subtitle = "Share your referral link or code above to grow your team."
+                        )
+                    }
                 }
             }
         } else {
-            items(referrals, key = { it.id.ifBlank { it.referredUid } }) { ref ->
-                TakaCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = ref.referredName.ifBlank { "Referred User" },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = TextWhite
-                            )
-                            Text(
-                                text = "Code: ${ref.referralCode} • ${formatTimestamp(ref.createdAt)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextMuted
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            StatusPill(if (ref.bonusCredited) "eligible" else ref.status)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = if (ref.bonusCredited) formatTaka(ref.bonusAmount) else "৳0 (pending 1st wd)",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
-                                color = if (ref.bonusCredited) StatusSuccess else TextMuted
-                            )
+            items(referrals, key = { it.referredUid }) { ref ->
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    TakaCard(borderColor = LightPink) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = ref.referredName.ifBlank { "Member" },
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = RoseText
+                                )
+                                Text(
+                                    text = formatTimestamp(ref.createdAt),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextMuted
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = if (ref.bonusCredited) formatTaka(ref.bonusAmount) else "Pending",
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (ref.bonusCredited) StatusSuccess else HotPink
+                                )
+                                StatusPill(ref.status)
+                            }
                         }
                     }
                 }
             }
         }
-
-        item { Spacer(modifier = Modifier.height(8.dp)) }
     }
 }
 
 @Composable
-private fun MilestoneRowCard(
-    icon: ImageVector,
+private fun MilestoneStepRow(
+    badgeText: String,
+    badgeColor: Color,
     title: String,
     subtitle: String,
-    badge: String,
-    accent: Color
+    amount: String,
+    current: Int,
+    total: Int,
+    countLabel: String,
+    showConnector: Boolean
 ) {
-    TakaCard(containerColor = ObsidianSurface, borderColor = accent.copy(alpha = 0.4f)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(accent.copy(alpha = 0.14f)),
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(badgeColor),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = title, tint = accent, modifier = Modifier.size(22.dp))
+                if (badgeText == "∞") {
+                    Icon(Icons.Filled.AllInclusive, contentDescription = null, tint = PureWhite, modifier = Modifier.size(16.dp))
+                } else {
+                    Text(badgeText, color = PureWhite, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
             }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = TextWhite)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextMuted)
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = accent.copy(alpha = 0.16f),
-                border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
-            ) {
-                Text(
-                    text = badge,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = accent,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            if (showConnector) {
+                Box(
+                    modifier = Modifier
+                        .width(2.dp)
+                        .height(48.dp)
+                        .background(Color(0xFFE5DDE8))
                 )
             }
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = RoseText)
+                Text(amount, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = HotPink)
+            }
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(subtitle, fontSize = 12.sp, color = TextMuted)
+            Spacer(modifier = Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { (current.toFloat() / total.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f) },
+                color = badgeColor,
+                trackColor = Color(0xFFEEE8EE),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(999.dp))
+            )
+            Text(
+                text = countLabel,
+                fontSize = 11.sp,
+                color = TextMuted,
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .padding(top = 2.dp)
+            )
         }
     }
 }

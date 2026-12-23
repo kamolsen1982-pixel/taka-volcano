@@ -103,6 +103,8 @@ import com.example.ui.screens.WelcomeInstallPromptDialog
 import com.example.ui.screens.WhatsAppConnectScreen
 import com.example.ui.screens.WithdrawScreen
 import com.example.ui.theme.DeepBlack
+import com.example.ui.theme.HotPink
+import com.example.ui.theme.NavActiveTeal
 import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.StatusFailed
 import com.example.ui.theme.StatusSuccess
@@ -125,7 +127,7 @@ class MainActivity : ComponentActivity() {
         extractReferralCode(intent)
 
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(DeepBlack.toArgb(), DeepBlack.toArgb()),
+            statusBarStyle = SystemBarStyle.dark(HotPink.toArgb()),
             navigationBarStyle = SystemBarStyle.light(ObsidianSurface.toArgb(), ObsidianSurface.toArgb())
         )
 
@@ -214,8 +216,8 @@ private data class BottomNavTab(
 private val mainBottomTabs = listOf(
     BottomNavTab(Routes.HOME, "Home", Icons.Filled.Home, Icons.Outlined.Home),
     BottomNavTab(Routes.REFERRAL, "Team", Icons.Filled.GroupAdd, Icons.Outlined.GroupAdd),
-    BottomNavTab(Routes.WITHDRAW, "Withdraw", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet),
-    BottomNavTab(Routes.PROFILE, "My Account", Icons.Filled.Person, Icons.Outlined.Person)
+    BottomNavTab(Routes.WITHDRAW, "Wallet", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet),
+    BottomNavTab(Routes.PROFILE, "Mine", Icons.Filled.Person, Icons.Outlined.Person)
 )
 
 @Composable
@@ -471,7 +473,7 @@ private fun AuthenticatedApp(
     }
 
     Scaffold(
-        containerColor = DeepBlack,
+        containerColor = if (showBottomBar) HotPink else DeepBlack,
         snackbarHost = {
             SnackbarHost(snackbarHostState) { data ->
                 Snackbar(
@@ -485,57 +487,19 @@ private fun AuthenticatedApp(
             if (showBottomBar) {
                 Surface(
                     color = ObsidianSurface,
-                    tonalElevation = 0.dp,
+                    shadowElevation = 8.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .windowInsetsPadding(WindowInsets.navigationBars)
-                            .height(68.dp)
-                            .padding(horizontal = 6.dp),
+                            .height(64.dp)
+                            .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceAround
+                        horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        val leftTabs = mainBottomTabs.take(2)
-                        val rightTabs = mainBottomTabs.drop(2)
-
-                        leftTabs.forEach { tab ->
-                            val selected = currentRoute == tab.route
-                            CompactNavTab(
-                                tab = tab,
-                                selected = selected,
-                                onClick = { navigateTab(tab.route) },
-                                modifier = Modifier.weight(1f).testTag("bottom_tab_${tab.route}")
-                            )
-                        }
-
-                        // Center quick-action ⚡ button (opens WhatsApp Task modal from any tab)
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        ) {
-                            Surface(
-                                onClick = { showQuickWhatsAppModal = true },
-                                shape = CircleShape,
-                                color = VolcanoGold,
-                                shadowElevation = 6.dp,
-                                modifier = Modifier
-                                    .size(52.dp)
-                                    .testTag("bottom_tab_quick_bolt")
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Bolt,
-                                        contentDescription = "Quick WhatsApp Task",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(28.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        rightTabs.forEach { tab ->
+                        mainBottomTabs.forEach { tab ->
                             val selected = currentRoute == tab.route
                             CompactNavTab(
                                 tab = tab,
@@ -560,6 +524,7 @@ private fun AuthenticatedApp(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .background(DeepBlack)
         ) {
             if (showGlobalBanner) {
                 AnnouncementMarqueeBanner(
@@ -829,13 +794,6 @@ private fun AuthenticatedApp(
                 vm.clearWelcomeFlag()
             }
         )
-    } else if (showWelcomeModal) {
-        WelcomeBonusModalDialog(
-            config = appConfig,
-            latestAnnouncement = announcements.firstOrNull(),
-            onInviteFriends = { navigateTab(Routes.REFERRAL) },
-            onDismiss = { showWelcomeModal = false }
-        )
     }
 
     if (showQuickWhatsAppModal) {
@@ -859,35 +817,28 @@ private fun CompactNavTab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val contentColor = if (selected) VolcanoGold else TextMuted
+    val activeTint = if (tab.route == Routes.HOME) NavActiveTeal else HotPink
+    val contentColor = if (selected) activeTint else Color(0xFFA19CA6)
     Column(
         modifier = modifier
             .height(56.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 4.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (selected) VolcanoPurpleContainer else Color.Transparent)
-                .padding(horizontal = 14.dp, vertical = 3.dp)
-        ) {
-            Icon(
-                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                contentDescription = tab.label,
-                tint = contentColor,
-                modifier = Modifier.size(21.dp)
-            )
-        }
+        Icon(
+            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+            contentDescription = tab.label,
+            tint = contentColor,
+            modifier = Modifier.size(24.dp)
+        )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = tab.label,
             style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
             ),
             color = contentColor,
             maxLines = 1,
