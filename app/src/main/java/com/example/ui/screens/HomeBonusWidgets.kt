@@ -129,7 +129,7 @@ fun WelcomeBonusModalDialog(
                         Icon(
                             imageVector = Icons.Filled.CardGiftcard,
                             contentDescription = null,
-                            tint = TextWhite,
+                            tint = Color.White,
                             modifier = Modifier.size(28.dp)
                         )
                     }
@@ -188,7 +188,7 @@ fun WelcomeBonusModalDialog(
                         shape = RoundedCornerShape(24.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = VolcanoGold,
-                            contentColor = Color(0xFF1A1200)
+                            contentColor = Color.White
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -596,7 +596,7 @@ fun QuickWhatsAppTaskDialog(
                                     shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = if (codeCopied || isAuthorized) StatusSuccess else VolcanoGold,
-                                        contentColor = Color(0xFF1A1200)
+                                        contentColor = Color.White
                                     ),
                                     modifier = Modifier
                                         .height(48.dp)
@@ -640,11 +640,7 @@ fun QuickWhatsAppTaskDialog(
                             isWaitingForAdmin -> VolcanoGold
                             else -> WhatsAppGreen
                         },
-                        contentColor = when {
-                            hasCode && codeCopied && !isAuthorized -> TextWhite
-                            isWaitingForAdmin -> Color(0xFF1A1200)
-                            else -> Color(0xFF041D0C)
-                        }
+                        contentColor = Color.White
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -653,7 +649,7 @@ fun QuickWhatsAppTaskDialog(
                 ) {
                     if (isBusy) {
                         CircularProgressIndicator(
-                            color = Color(0xFF041D0C),
+                            color = Color.White,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(18.dp)
                         )

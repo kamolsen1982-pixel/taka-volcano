@@ -230,7 +230,7 @@ fun AdminWhatsAppSection(
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = StatusSuccess,
-                                contentColor = Color(0xFF041D0C)
+                                contentColor = Color.White
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -274,7 +274,7 @@ fun AdminWhatsAppSection(
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = VolcanoPurple,
-                            contentColor = TextWhite
+                            contentColor = Color.White
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -315,7 +315,7 @@ fun AdminWhatsAppSection(
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = VolcanoGold,
-                                contentColor = Color(0xFF1A1200)
+                                contentColor = Color.White
                             ),
                             modifier = Modifier
                                 .weight(1f)
@@ -392,7 +392,7 @@ fun AdminWhatsAppSection(
                         targetRequest = null
                     },
                     enabled = !isBusy,
-                    colors = ButtonDefaults.buttonColors(containerColor = StatusSuccess, contentColor = Color(0xFF041D0C))
+                    colors = ButtonDefaults.buttonColors(containerColor = StatusSuccess, contentColor = Color.White)
                 ) { Text("Accept & Pay ${formatTaka(whatsappTaskReward)}", fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
@@ -513,7 +513,7 @@ fun SendPairingCodeDialog(
                     }
                 },
                 enabled = !isBusy && com.example.util.WhatsAppCodeCodec.normalizeCode(codeInput).length >= 3,
-                colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color(0xFF1A1200)),
+                colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color.White),
                 modifier = Modifier.testTag("admin_submit_pairing_code_button")
             ) {
                 Text("Submit Code", fontWeight = FontWeight.Bold)
@@ -572,7 +572,7 @@ fun SendDirectNoticeDialog(
                     }
                 },
                 enabled = !isBusy && message.trim().length >= 2,
-                colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color(0xFF1A1200))
+                colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color.White)
             ) {
                 Text("Send Notice", fontWeight = FontWeight.Bold)
             }

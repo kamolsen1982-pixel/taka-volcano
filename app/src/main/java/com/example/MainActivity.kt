@@ -125,8 +125,8 @@ class MainActivity : ComponentActivity() {
         extractReferralCode(intent)
 
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(DeepBlack.toArgb()),
-            navigationBarStyle = SystemBarStyle.dark(ObsidianSurface.toArgb())
+            statusBarStyle = SystemBarStyle.light(DeepBlack.toArgb(), DeepBlack.toArgb()),
+            navigationBarStyle = SystemBarStyle.light(ObsidianSurface.toArgb(), ObsidianSurface.toArgb())
         )
 
         setContent {
@@ -343,7 +343,7 @@ private fun AuthenticatedApp(
                 onClick = onSignOut,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = VolcanoGold,
-                    contentColor = Color(0xFF1A1200)
+                    contentColor = Color.White
                 )
             ) {
                 Text("Back to Login")
@@ -477,7 +477,7 @@ private fun AuthenticatedApp(
                 Snackbar(
                     snackbarData = data,
                     containerColor = if (data.visuals.message.startsWith("Error:")) StatusFailed else StatusSuccess,
-                    contentColor = Color(0xFF0A0812)
+                    contentColor = Color.White
                 )
             }
         },
@@ -528,7 +528,7 @@ private fun AuthenticatedApp(
                                     Icon(
                                         imageVector = Icons.Filled.Bolt,
                                         contentDescription = "Quick WhatsApp Task",
-                                        tint = Color(0xFF1A1200),
+                                        tint = Color.White,
                                         modifier = Modifier.size(28.dp)
                                     )
                                 }
@@ -804,7 +804,7 @@ private fun AuthenticatedApp(
                                 onClick = { navController.popBackStack() },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = VolcanoGold,
-                                    contentColor = Color(0xFF1A1200)
+                                    contentColor = Color.White
                                 )
                             ) {
                                 Text("Go Back")

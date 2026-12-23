@@ -2,35 +2,44 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// TAKA volcano — Premium Black, Royal Purple & Golden Yellow Palette
-val DeepBlack = Color(0xFF0A0812)
-val ObsidianSurface = Color(0xFF140E21)
-val SurfaceElevated = Color(0xFF1C142E)
-val SurfaceHighlight = Color(0xFF261A3D)
-val BorderViolet = Color(0xFF332550)
+// TAKA volcano — Baby Pink & Soft Rose Pastel Palette
+val BabyPink = Color(0xFFFCE4F2)
+val SoftRosePink = Color(0xFFF8B8D8)
+val LightPink = Color(0xFFFAD1E8)
+val PastelPink = Color(0xFFFDEBF4)
+val PureWhite = Color(0xFFFFFFFF)
+val RoseText = Color(0xFF55505A)
+val RoseGradientColors = listOf(SoftRosePink, BabyPink, LightPink)
 
-val VolcanoPurple = Color(0xFF8B3DFF)
-val VolcanoPurpleBright = Color(0xFFB378FF)
-val VolcanoPurpleDeep = Color(0xFF5B1FB8)
-val VolcanoPurpleContainer = Color(0xFF2B164F)
+// Mapped semantic tokens (used across all screens & components)
+val DeepBlack = BabyPink
+val ObsidianSurface = PureWhite
+val SurfaceElevated = PastelPink
+val SurfaceHighlight = LightPink
+val BorderViolet = SoftRosePink
 
-val VolcanoGold = Color(0xFFFFD166)
-val VolcanoGoldRich = Color(0xFFF5B700)
-val VolcanoGoldContainer = Color(0xFF3D2E0A)
+val VolcanoPurple = Color(0xFFD94D90)
+val VolcanoPurpleBright = Color(0xFFB83272)
+val VolcanoPurpleDeep = Color(0xFF9E2561)
+val VolcanoPurpleContainer = LightPink
 
-val TextWhite = Color(0xFFF8F7FC)
-val TextMuted = Color(0xFFA89EC2)
-val TextSubtle = Color(0xFF7B7096)
+val VolcanoGold = Color(0xFFC23B7D)
+val VolcanoGoldRich = Color(0xFFA02763)
+val VolcanoGoldContainer = SoftRosePink
 
-// Semantic Status Colors
-val StatusSuccess = Color(0xFF22C55E)
-val StatusSuccessBg = Color(0xFF0D2B1B)
-val StatusFailed = Color(0xFFEF4444)
-val StatusFailedBg = Color(0xFF331115)
-val StatusPending = Color(0xFFF59E0B)
-val StatusPendingBg = Color(0xFF33220A)
+val TextWhite = RoseText
+val TextMuted = Color(0xFF766D7D)
+val TextSubtle = Color(0xFF948B9B)
+
+// Semantic Status Colors (high contrast on light pink & white surfaces)
+val StatusSuccess = Color(0xFF168A47)
+val StatusSuccessBg = Color(0xFFE6F8EE)
+val StatusFailed = Color(0xFFC62828)
+val StatusFailedBg = Color(0xFFFDECEC)
+val StatusPending = Color(0xFFB4690E)
+val StatusPendingBg = Color(0xFFFFF4E0)
 
 // Brand Partner Accents (bKash / Nagad / WhatsApp)
 val BkashPink = Color(0xFFE2136E)
-val NagadOrange = Color(0xFFF6921E)
-val WhatsAppGreen = Color(0xFF25D366)
+val NagadOrange = Color(0xFFEA7A0C)
+val WhatsAppGreen = Color(0xFF1DAA54)

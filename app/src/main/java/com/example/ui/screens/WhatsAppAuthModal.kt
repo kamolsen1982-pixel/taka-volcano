@@ -234,7 +234,7 @@ fun WhatsAppAuthCodeModal(
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontWeight = FontWeight.ExtraBold
                                     ),
-                                    color = TextWhite
+                                    color = Color.White
                                 )
                             }
                         }
@@ -255,7 +255,7 @@ fun WhatsAppAuthCodeModal(
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (isAuthorized) StatusSuccess else WhatsAppGreen,
-                        contentColor = Color(0xFF041D0C)
+                        contentColor = Color.White
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -369,7 +369,7 @@ private fun AuthStepNode(
                 done -> Icon(
                     Icons.Filled.Check,
                     contentDescription = null,
-                    tint = Color(0xFF041D0C),
+                    tint = Color.White,
                     modifier = Modifier.size(18.dp)
                 )
                 active -> CircularProgressIndicator(

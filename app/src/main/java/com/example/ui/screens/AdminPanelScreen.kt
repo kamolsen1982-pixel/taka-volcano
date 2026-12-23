@@ -147,7 +147,7 @@ fun AdminPanelScreen(
                         label = { Text(chipText) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = if (idx == 1 && pendingWaCount > 0) VolcanoGold else VolcanoPurple,
-                            selectedLabelColor = if (idx == 1 && pendingWaCount > 0) Color(0xFF1A1200) else TextWhite,
+                            selectedLabelColor = Color.White,
                             containerColor = ObsidianSurface,
                             labelColor = if (idx == 1 && pendingWaCount > 0) VolcanoGold else TextMuted
                         ),
@@ -395,7 +395,7 @@ private fun AdminUsersSection(
                             onClick = { notifyUser = u },
                             enabled = !isBusy,
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color(0xFF1A1200)),
+                            colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color.White),
                             modifier = Modifier.weight(1f).height(48.dp)
                         ) {
                             Icon(Icons.Filled.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -445,7 +445,7 @@ private fun AdminTasksSection(
                 Text("Catalog Tasks (${tasks.size})", style = MaterialTheme.typography.titleLarge, color = TextWhite, modifier = Modifier.weight(1f))
                 Button(
                     onClick = { editingTask = null; showTaskDialog = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color(0xFF1A1200)),
+                    colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color.White),
                     modifier = Modifier.height(48.dp)
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -615,7 +615,7 @@ private fun TaskEditorDialog(
                         onSave(title, desc, category, reward.toDoubleOrNull() ?: 0.0, instructions, active)
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color(0xFF1A1200))
+                colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color.White)
             ) { Text("Save", fontWeight = FontWeight.Bold) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = TextMuted) } }

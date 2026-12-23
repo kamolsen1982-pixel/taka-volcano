@@ -293,7 +293,7 @@ fun AdminAnnouncementsSection(
                 Text("Broadcast Banners (All Users)", style = MaterialTheme.typography.titleLarge, color = TextWhite, modifier = Modifier.weight(1f))
                 Button(
                     onClick = { editing = null; showEditor = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color(0xFF1A1200)),
+                    colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color.White),
                     modifier = Modifier.height(48.dp)
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -391,7 +391,7 @@ fun AdminAnnouncementsSection(
                             showEditor = false
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color(0xFF1A1200))
+                    colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color.White)
                 ) { Text("Save", fontWeight = FontWeight.Bold) }
             },
             dismissButton = { TextButton(onClick = { showEditor = false }) { Text("Cancel", color = TextMuted) } }
@@ -493,7 +493,7 @@ fun AdminConfigSection(
                 },
                 enabled = !isBusy,
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color(0xFF1A1200)),
+                colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color.White),
                 modifier = Modifier.fillMaxWidth().height(52.dp)
             ) {
                 Text("Save Configuration", fontWeight = FontWeight.Bold)

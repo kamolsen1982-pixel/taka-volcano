@@ -66,6 +66,7 @@ import com.example.ui.theme.DeepBlack
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.StatusFailed
+import com.example.ui.theme.StatusFailedBg
 import com.example.ui.theme.StatusPending
 import com.example.ui.theme.StatusSuccess
 import com.example.ui.theme.SurfaceElevated
@@ -326,7 +327,7 @@ fun TaskDetailScreen(
             )
 
             if (!localErr.isNullOrBlank()) {
-                InfoNoticeBanner(localErr!!, tint = StatusFailed, background = Color(0xFF331115))
+                InfoNoticeBanner(localErr!!, tint = StatusFailed, background = StatusFailedBg)
             }
 
             Button(
@@ -339,7 +340,7 @@ fun TaskDetailScreen(
                 },
                 enabled = !isBusy,
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = VolcanoPurple, contentColor = TextWhite),
+                colors = ButtonDefaults.buttonColors(containerColor = VolcanoPurple, contentColor = Color.White),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
@@ -583,7 +584,7 @@ fun SmsEarningScreen(
 
                     if (!localErr.isNullOrBlank()) {
                         Spacer(modifier = Modifier.height(4.dp))
-                        InfoNoticeBanner(localErr!!, tint = StatusFailed, background = Color(0xFF331115))
+                        InfoNoticeBanner(localErr!!, tint = StatusFailed, background = StatusFailedBg)
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -606,7 +607,7 @@ fun SmsEarningScreen(
                         },
                         enabled = !isBusy,
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color(0xFF1A1200)),
+                        colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color.White),
                         modifier = Modifier.fillMaxWidth().height(50.dp).testTag("submit_sms_button")
                     ) {
                         Text("Submit SMS Log for Approval", fontWeight = FontWeight.Bold)

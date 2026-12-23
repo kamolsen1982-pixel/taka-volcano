@@ -58,6 +58,7 @@ import com.example.ui.theme.BorderViolet
 import com.example.ui.theme.DeepBlack
 import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.StatusFailed
+import com.example.ui.theme.StatusFailedBg
 import com.example.ui.theme.SurfaceElevated
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextWhite
@@ -171,7 +172,7 @@ fun AppLoginUnlockScreen(
             InfoNoticeBanner(
                 text = localError!!,
                 tint = StatusFailed,
-                background = Color(0xFF331115)
+                background = StatusFailedBg
             )
         }
 
@@ -190,14 +191,14 @@ fun AppLoginUnlockScreen(
             },
             enabled = !isBusy,
             shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color(0xFF1A1200)),
+            colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color.White),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(54.dp)
                 .testTag("app_login_submit_button")
         ) {
             if (isBusy) {
-                CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Color(0xFF1A1200), strokeWidth = 2.dp)
+                CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp)
             } else {
                 Text("Login", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
             }

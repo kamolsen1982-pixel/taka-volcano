@@ -74,6 +74,7 @@ import com.example.ui.theme.BorderViolet
 import com.example.ui.theme.DeepBlack
 import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.StatusFailed
+import com.example.ui.theme.StatusFailedBg
 import com.example.ui.theme.SurfaceElevated
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextWhite
@@ -244,7 +245,7 @@ fun AuthLandingScreen(
                     InfoNoticeBanner(
                         text = errorMessage!!,
                         tint = StatusFailed,
-                        background = Color(0xFF331115)
+                        background = StatusFailedBg
                     )
                 }
 
@@ -369,7 +370,7 @@ fun AuthLandingScreen(
                                         checked = claimFirstAdmin,
                                         onCheckedChange = { claimFirstAdmin = it },
                                         colors = SwitchDefaults.colors(
-                                            checkedThumbColor = Color(0xFF1A1200),
+                                            checkedThumbColor = Color.White,
                                             checkedTrackColor = VolcanoGold
                                         ),
                                         modifier = Modifier.testTag("first_admin_setup_switch")
@@ -437,7 +438,7 @@ fun AuthLandingScreen(
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = VolcanoGold,
-                                contentColor = Color(0xFF1A1200)
+                                contentColor = Color.White
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -447,7 +448,7 @@ fun AuthLandingScreen(
                             if (isBusy) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(22.dp),
-                                    color = Color(0xFF1A1200),
+                                    color = Color.White,
                                     strokeWidth = 2.dp
                                 )
                             } else {
@@ -556,7 +557,7 @@ fun AuthLandingScreen(
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = VolcanoGold,
-                                contentColor = Color(0xFF1A1200)
+                                contentColor = Color.White
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -566,7 +567,7 @@ fun AuthLandingScreen(
                             if (isBusy) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(22.dp),
-                                    color = Color(0xFF1A1200),
+                                    color = Color.White,
                                     strokeWidth = 2.dp
                                 )
                             } else {
@@ -617,7 +618,7 @@ fun AuthLandingScreen(
             confirmButton = {
                 Button(
                     onClick = { showForgotDialog = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color(0xFF1A1200))
+                    colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color.White)
                 ) {
                     Text("OK", fontWeight = FontWeight.Bold)
                 }
@@ -674,7 +675,7 @@ fun WelcomeInstallPromptDialog(
         confirmButton = {
             Button(
                 onClick = onInstallApp,
-                colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color(0xFF1A1200))
+                colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color.White)
             ) {
                 Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))

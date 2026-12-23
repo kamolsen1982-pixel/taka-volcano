@@ -72,6 +72,7 @@ import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.NagadOrange
 import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.StatusFailed
+import com.example.ui.theme.StatusFailedBg
 import com.example.ui.theme.StatusSuccess
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextWhite
@@ -108,7 +109,7 @@ fun WalletScreen(
                 Button(
                     onClick = onWithdrawClick,
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = NagadOrange, contentColor = Color(0xFF1A0D00)),
+                    colors = ButtonDefaults.buttonColors(containerColor = NagadOrange, contentColor = Color.White),
                     modifier = Modifier.fillMaxWidth().height(48.dp).testTag("wallet_withdraw_button")
                 ) {
                     Icon(Icons.Filled.ArrowDownward, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -252,7 +253,7 @@ fun WithdrawScreen(
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = VolcanoGold,
-                                    contentColor = Color(0xFF1A1200)
+                                    contentColor = Color.White
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
@@ -366,7 +367,7 @@ fun WithdrawScreen(
 
                     if (!localErr.isNullOrBlank()) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        InfoNoticeBanner(localErr!!, tint = StatusFailed, background = Color(0xFF331115))
+                        InfoNoticeBanner(localErr!!, tint = StatusFailed, background = StatusFailedBg)
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -387,7 +388,7 @@ fun WithdrawScreen(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = NagadOrange,
-                            contentColor = Color(0xFF1A0D00)
+                            contentColor = Color.White
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -395,7 +396,7 @@ fun WithdrawScreen(
                             .testTag("submit_withdraw_button")
                     ) {
                         if (isBusy) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color(0xFF1A0D00), strokeWidth = 2.dp)
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                         } else {
                             Text("Submit Nagad Withdrawal", fontWeight = FontWeight.Bold)
                         }

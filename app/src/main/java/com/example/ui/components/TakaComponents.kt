@@ -94,7 +94,7 @@ fun TakaBrandLogo(size: Dp = 40.dp) {
             .clip(RoundedCornerShape(12.dp))
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xFF1A0F30), Color(0xFF0D0718))
+                    listOf(BorderViolet, DeepBlack)
                 )
             )
             .border(1.dp, VolcanoGold.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
@@ -187,10 +187,10 @@ fun AnnouncementMarqueeBanner(
             .clip(RoundedCornerShape(14.dp))
             .background(
                 Brush.horizontalGradient(
-                    listOf(VolcanoPurpleContainer, SurfaceElevated, VolcanoGoldContainer.copy(alpha = 0.6f))
+                    listOf(VolcanoGoldContainer, DeepBlack, VolcanoPurpleContainer)
                 )
             )
-            .border(1.dp, VolcanoGold.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .border(1.dp, VolcanoGold.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -433,7 +433,7 @@ fun CompactActionRow(
                     Text(
                         text = badge,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = Color(0xFF1A1200),
+                        color = Color.White,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }

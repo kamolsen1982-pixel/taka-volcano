@@ -69,6 +69,8 @@ import com.example.ui.theme.BorderViolet
 import com.example.ui.theme.DeepBlack
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.ObsidianSurface
+import com.example.ui.theme.PureWhite
+import com.example.ui.theme.RoseGradientColors
 import com.example.ui.theme.StatusSuccess
 import com.example.ui.theme.SurfaceElevated
 import com.example.ui.theme.TextMuted
@@ -136,7 +138,7 @@ fun HomeScreen(
                         .size(48.dp)
                         .clip(CircleShape)
                         .background(
-                            Brush.linearGradient(listOf(VolcanoPurple, VolcanoPurpleContainer))
+                            Brush.linearGradient(RoseGradientColors)
                         )
                         .border(1.5.dp, VolcanoGold.copy(alpha = 0.65f), CircleShape)
                         .clickable(onClick = onProfileClick)
@@ -210,7 +212,7 @@ fun HomeScreen(
                             Icon(
                                 imageVector = Icons.Filled.AdminPanelSettings,
                                 contentDescription = "Admin Panel",
-                                tint = Color(0xFF1A1200),
+                                tint = PureWhite,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -306,15 +308,7 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    DeepBlack.copy(alpha = 0.90f),
-                                    VolcanoPurpleContainer.copy(alpha = 0.80f),
-                                    DeepBlack.copy(alpha = 0.92f)
-                                )
-                            )
-                        )
+                        .background(Brush.linearGradient(RoseGradientColors.map { it.copy(alpha = 0.92f) }))
                 )
 
                 Column(
@@ -392,7 +386,7 @@ fun HomeScreen(
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = VolcanoGold,
-                                contentColor = Color(0xFF1A1200)
+                                contentColor = PureWhite
                             )
                         ) {
                             Icon(
@@ -437,10 +431,9 @@ fun HomeScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
                     .background(
-                        Brush.linearGradient(
-                            listOf(VolcanoPurple, Color(0xFF7B2CBF), VolcanoGold.copy(alpha = 0.72f))
-                        )
+                        Brush.linearGradient(RoseGradientColors)
                     )
+                    .border(1.dp, BorderViolet, RoundedCornerShape(20.dp))
                     .padding(16.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -459,8 +452,8 @@ fun HomeScreen(
                             onClick = launchShare,
                             shape = RoundedCornerShape(999.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = TextWhite,
-                                contentColor = Color(0xFF1A1025)
+                                containerColor = VolcanoGold,
+                                contentColor = PureWhite
                             ),
                             modifier = Modifier.height(48.dp).testTag("home_banner_share_button")
                         ) {
@@ -475,6 +468,7 @@ fun HomeScreen(
                                 },
                                 shape = RoundedCornerShape(999.dp),
                                 border = BorderStroke(1.dp, VolcanoGold),
+                                colors = ButtonDefaults.outlinedButtonColors(containerColor = PureWhite.copy(alpha = 0.85f)),
                                 modifier = Modifier.height(48.dp).testTag("home_banner_copy_code_button")
                             ) {
                                 Icon(Icons.Filled.ContentCopy, contentDescription = "Copy referral code", tint = VolcanoGold, modifier = Modifier.size(16.dp))
@@ -485,7 +479,8 @@ fun HomeScreen(
                         OutlinedButton(
                             onClick = onMyTeamClick,
                             shape = RoundedCornerShape(999.dp),
-                            border = BorderStroke(1.dp, TextWhite.copy(alpha = 0.85f)),
+                            border = BorderStroke(1.dp, TextWhite.copy(alpha = 0.55f)),
+                            colors = ButtonDefaults.outlinedButtonColors(containerColor = PureWhite.copy(alpha = 0.7f)),
                             modifier = Modifier.height(48.dp).testTag("home_banner_team_button")
                         ) {
                             Text("Team", color = TextWhite, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -545,7 +540,7 @@ fun HomeScreen(
                         Button(
                             onClick = onQuickWhatsAppClick,
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color(0xFF041D0C)),
+                            colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = PureWhite),
                             modifier = Modifier.height(48.dp).testTag("home_quick_whatsapp_start")
                         ) {
                             Text("Start task", fontWeight = FontWeight.Bold)
@@ -741,7 +736,7 @@ fun HomeScreen(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = VolcanoPurple,
-                            contentColor = TextWhite
+                            contentColor = PureWhite
                         ),
                         modifier = Modifier
                             .fillMaxWidth()

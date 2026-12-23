@@ -3,37 +3,36 @@ package com.example.ui.theme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val TakaDarkColorScheme = darkColorScheme(
+private val TakaLightColorScheme = lightColorScheme(
     primary = VolcanoPurple,
-    onPrimary = TextWhite,
-    primaryContainer = VolcanoPurpleContainer,
-    onPrimaryContainer = VolcanoPurpleBright,
+    onPrimary = PureWhite,
+    primaryContainer = LightPink,
+    onPrimaryContainer = VolcanoPurpleDeep,
     secondary = VolcanoGold,
-    onSecondary = Color(0xFF1A1200),
-    secondaryContainer = VolcanoGoldContainer,
-    onSecondaryContainer = VolcanoGold,
+    onSecondary = PureWhite,
+    secondaryContainer = SoftRosePink,
+    onSecondaryContainer = RoseText,
     tertiary = VolcanoPurpleBright,
-    onTertiary = DeepBlack,
-    background = DeepBlack,
-    onBackground = TextWhite,
-    surface = ObsidianSurface,
-    onSurface = TextWhite,
-    surfaceVariant = SurfaceElevated,
+    onTertiary = PureWhite,
+    background = BabyPink,
+    onBackground = RoseText,
+    surface = PureWhite,
+    onSurface = RoseText,
+    surfaceVariant = PastelPink,
     onSurfaceVariant = TextMuted,
-    surfaceContainerLowest = DeepBlack,
-    surfaceContainerLow = ObsidianSurface,
-    surfaceContainer = SurfaceElevated,
-    surfaceContainerHigh = SurfaceHighlight,
-    surfaceContainerHighest = Color(0xFF2F214C),
-    outline = BorderViolet,
-    outlineVariant = Color(0xFF241A3B),
+    surfaceContainerLowest = PureWhite,
+    surfaceContainerLow = PastelPink,
+    surfaceContainer = BabyPink,
+    surfaceContainerHigh = LightPink,
+    surfaceContainerHighest = SoftRosePink,
+    outline = SoftRosePink,
+    outlineVariant = LightPink,
     error = StatusFailed,
-    onError = TextWhite,
+    onError = PureWhite,
     errorContainer = StatusFailedBg,
     onErrorContainer = StatusFailed
 )
@@ -51,7 +50,7 @@ fun TakaVolcanoTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = TakaDarkColorScheme,
+        colorScheme = TakaLightColorScheme,
         typography = TakaTypography,
         shapes = TakaShapes,
         content = content

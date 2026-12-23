@@ -141,7 +141,7 @@ fun ReferralScreen(
                         .matchParentSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(DeepBlack.copy(alpha = 0.78f), VolcanoPurpleContainer.copy(alpha = 0.92f))
+                                listOf(DeepBlack.copy(alpha = 0.88f), VolcanoPurpleContainer.copy(alpha = 0.94f))
                             )
                         )
                 )
@@ -153,7 +153,7 @@ fun ReferralScreen(
                         Text(
                             text = "MAXIMUM REFERRAL REWARD: ${formatTaka(referralBonusAmount)} / FRIEND",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = Color(0xFF1A1200),
+                            color = Color.White,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
@@ -293,7 +293,7 @@ fun ReferralScreen(
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = VolcanoGold,
-                            contentColor = Color(0xFF1A1200)
+                            contentColor = Color.White
                         ),
                         modifier = Modifier
                             .height(48.dp)
@@ -352,7 +352,7 @@ fun ReferralScreen(
                             context.startActivity(Intent.createChooser(sendIntent, "Share Referral Link"))
                         },
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = VolcanoPurple, contentColor = TextWhite),
+                        colors = ButtonDefaults.buttonColors(containerColor = VolcanoPurple, contentColor = Color.White),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)

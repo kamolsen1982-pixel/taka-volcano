@@ -413,7 +413,7 @@ fun WhatsAppConnectScreen(
                                     shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = if (codeCopied || isAuthorized) StatusSuccess else VolcanoGold,
-                                        contentColor = Color(0xFF1A1200)
+                                        contentColor = Color.White
                                     ),
                                     modifier = Modifier
                                         .height(48.dp)
@@ -453,7 +453,7 @@ fun WhatsAppConnectScreen(
                             shape = RoundedCornerShape(26.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (isAuthorized) StatusSuccess else VolcanoPurple,
-                                contentColor = if (isAuthorized) Color(0xFF041D0C) else TextWhite
+                                contentColor = Color.White
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -485,7 +485,7 @@ fun WhatsAppConnectScreen(
                             shape = RoundedCornerShape(26.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (isWaitingForAdmin) VolcanoGold else WhatsAppGreen,
-                                contentColor = if (isWaitingForAdmin) Color(0xFF1A1200) else Color(0xFF041D0C)
+                                contentColor = if (isWaitingForAdmin) Color.White else Color.White
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -748,7 +748,7 @@ fun AppDownloadScreen(
                 },
                 enabled = isValidHttps,
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color(0xFF1A1200)),
+                colors = ButtonDefaults.buttonColors(containerColor = VolcanoGold, contentColor = Color.White),
                 modifier = Modifier.fillMaxWidth().height(54.dp).testTag("download_apk_button")
             ) {
                 Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(20.dp))
