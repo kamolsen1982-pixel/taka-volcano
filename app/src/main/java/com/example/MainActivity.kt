@@ -11,12 +11,21 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
@@ -29,10 +38,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -47,11 +54,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,6 +90,7 @@ import com.example.ui.screens.AuthLandingScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.NotificationsScreen
 import com.example.ui.screens.ProfileScreen
+import com.example.ui.screens.QuickWhatsAppTaskDialog
 import com.example.ui.screens.ReferralScreen
 import com.example.ui.screens.RewardDetailsScreen
 import com.example.ui.screens.SmsEarningScreen
@@ -87,6 +98,7 @@ import com.example.ui.screens.SubmissionDetailScreen
 import com.example.ui.screens.TaskDetailScreen
 import com.example.ui.screens.TasksDashboardScreen
 import com.example.ui.screens.WalletScreen
+import com.example.ui.screens.WelcomeBonusModalDialog
 import com.example.ui.screens.WelcomeInstallPromptDialog
 import com.example.ui.screens.WhatsAppConnectScreen
 import com.example.ui.screens.WithdrawScreen
@@ -392,14 +404,37 @@ private fun AuthenticatedApp(
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = currentRoute in Routes.bottomTabs
 
-    LaunchedEffect(currentRoute, isAdmin) {
+    var showWelcomeModal by remember(profile.userId) { mutableStateOf(true) }
+    var showQuickWhatsAppModal by remember { mutableStateOf(false) }
+
+    val completedTodayCount = remember(smsRecords, whatsAppRequests) {
+        val now = java.util.Calendar.getInstance()
+        val y = now.get(java.util.Calendar.YEAR)
+        val d = now.get(java.util.Calendar.DAY_OF_YEAR)
+        val cal = java.util.Calendar.getInstance()
+        val smsToday = smsRecords.filter { rec ->
+            if (rec.status != "approved") return@filter false
+            val dt = rec.updatedAt?.toDate() ?: rec.createdAt?.toDate() ?: return@filter false
+            cal.time = dt
+            cal.get(java.util.Calendar.YEAR) == y && cal.get(java.util.Calendar.DAY_OF_YEAR) == d
+        }.sumOf { it.deliveredCount.toLong() }
+        val waToday = whatsAppRequests.count { req ->
+            if (req.request_status != "active") return@count false
+            val dt = req.updated_at?.toDate() ?: req.created_at?.toDate() ?: return@count false
+            cal.time = dt
+            cal.get(java.util.Calendar.YEAR) == y && cal.get(java.util.Calendar.DAY_OF_YEAR) == d
+        }.toLong()
+        smsToday + waToday
+    }
+
+    LaunchedEffect(currentRoute, isAdmin, showQuickWhatsAppModal) {
         if (currentRoute == Routes.ADMIN_PANEL && isAdmin) {
             adminVm.refreshOverview(silent = false)
             while (true) {
                 delay(6_000L)
                 adminVm.refreshOverview(silent = true)
             }
-        } else if (currentRoute == Routes.WHATSAPP_CONNECT) {
+        } else if (currentRoute == Routes.WHATSAPP_CONNECT || showQuickWhatsAppModal) {
             vm.refreshDashboard(silent = true)
             while (true) {
                 delay(4_000L)
@@ -429,36 +464,67 @@ private fun AuthenticatedApp(
         },
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar(
-                    containerColor = ObsidianSurface,
-                    tonalElevation = 0.dp
+                Surface(
+                    color = ObsidianSurface,
+                    tonalElevation = 0.dp,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    mainBottomTabs.forEach { tab ->
-                        val selected = currentRoute == tab.route
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { navigateTab(tab.route) },
-                            icon = {
-                                Icon(
-                                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                    contentDescription = tab.label
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = tab.label,
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = VolcanoGold,
-                                selectedTextColor = VolcanoGold,
-                                unselectedIconColor = TextMuted,
-                                unselectedTextColor = TextMuted,
-                                indicatorColor = VolcanoPurpleContainer
-                            ),
-                            modifier = Modifier.testTag("bottom_tab_${tab.route}")
-                        )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.navigationBars)
+                            .height(68.dp)
+                            .padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceAround
+                    ) {
+                        val leftTabs = mainBottomTabs.take(2)
+                        val rightTabs = mainBottomTabs.drop(2)
+
+                        leftTabs.forEach { tab ->
+                            val selected = currentRoute == tab.route
+                            CompactNavTab(
+                                tab = tab,
+                                selected = selected,
+                                onClick = { navigateTab(tab.route) },
+                                modifier = Modifier.weight(1f).testTag("bottom_tab_${tab.route}")
+                            )
+                        }
+
+                        // Center quick-action ⚡ button (opens WhatsApp Task modal from any tab)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        ) {
+                            Surface(
+                                onClick = { showQuickWhatsAppModal = true },
+                                shape = CircleShape,
+                                color = VolcanoGold,
+                                shadowElevation = 6.dp,
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .testTag("bottom_tab_quick_bolt")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Bolt,
+                                        contentDescription = "Quick WhatsApp Task",
+                                        tint = Color(0xFF1A1200),
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        rightTabs.forEach { tab ->
+                            val selected = currentRoute == tab.route
+                            CompactNavTab(
+                                tab = tab,
+                                selected = selected,
+                                onClick = { navigateTab(tab.route) },
+                                modifier = Modifier.weight(1f).testTag("bottom_tab_${tab.route}")
+                            )
+                        }
                     }
                 }
             }
@@ -501,6 +567,8 @@ private fun AuthenticatedApp(
                         referralCode = profile.referralCode,
                         wallet = wallet,
                         todayEarnings = todayEarnings,
+                        completedTodayCount = completedTodayCount,
+                        smsRewardRate = appConfig.smsRewardRate,
                         whatsappTaskReward = appConfig.whatsappTaskReward,
                         whatsappStatus = profile.whatsappStatus,
                         isAdmin = isAdmin,
@@ -508,7 +576,9 @@ private fun AuthenticatedApp(
                         onProfileClick = { navigateTab(Routes.PROFILE) },
                         onAdminPanelClick = { navController.navigate(Routes.ADMIN_PANEL) },
                         onWithdrawClick = { navigateTab(Routes.WITHDRAW) },
+                        onMyTeamClick = { navigateTab(Routes.REFERRAL) },
                         onWhatsAppClick = { navController.navigate(Routes.WHATSAPP_CONNECT) },
+                        onQuickWhatsAppClick = { showQuickWhatsAppModal = true },
                         onTasksClick = { navController.navigate(Routes.TASKS) },
                         onSmsEarningClick = { navController.navigate(Routes.SMS_EARNING) },
                         onNotificationClick = { navController.navigate(Routes.NOTIFICATIONS) }
@@ -737,6 +807,70 @@ private fun AuthenticatedApp(
                 onConsumeWelcome()
                 vm.clearWelcomeFlag()
             }
+        )
+    } else if (showWelcomeModal) {
+        WelcomeBonusModalDialog(
+            config = appConfig,
+            latestAnnouncement = announcements.firstOrNull(),
+            onInviteFriends = { navigateTab(Routes.REFERRAL) },
+            onDismiss = { showWelcomeModal = false }
+        )
+    }
+
+    if (showQuickWhatsAppModal) {
+        QuickWhatsAppTaskDialog(
+            profile = profile,
+            requests = whatsAppRequests,
+            whatsappTaskReward = appConfig.whatsappTaskReward,
+            isBusy = isBusy,
+            onRequestLink = { code, num -> vm.createWhatsAppRequest(profile, code, num) },
+            onOpenFullScreen = { navController.navigate(Routes.WHATSAPP_CONNECT) },
+            onMessage = ::showToast,
+            onDismiss = { showQuickWhatsAppModal = false }
+        )
+    }
+}
+
+@Composable
+private fun CompactNavTab(
+    tab: BottomNavTab,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val contentColor = if (selected) VolcanoGold else TextMuted
+    Column(
+        modifier = modifier
+            .height(56.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (selected) VolcanoPurpleContainer else Color.Transparent)
+                .padding(horizontal = 14.dp, vertical = 3.dp)
+        ) {
+            Icon(
+                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                contentDescription = tab.label,
+                tint = contentColor,
+                modifier = Modifier.size(21.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = tab.label,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            ),
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

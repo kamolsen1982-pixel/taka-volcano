@@ -82,6 +82,8 @@ fun HomeScreen(
     referralCode: String,
     wallet: Wallet?,
     todayEarnings: Double,
+    completedTodayCount: Long,
+    smsRewardRate: Double,
     whatsappTaskReward: Double,
     whatsappStatus: String,
     isAdmin: Boolean,
@@ -89,7 +91,9 @@ fun HomeScreen(
     onProfileClick: () -> Unit,
     onAdminPanelClick: () -> Unit,
     onWithdrawClick: () -> Unit,
+    onMyTeamClick: () -> Unit,
     onWhatsAppClick: () -> Unit,
+    onQuickWhatsAppClick: () -> Unit,
     onTasksClick: () -> Unit,
     onSmsEarningClick: () -> Unit,
     onNotificationClick: () -> Unit
@@ -164,6 +168,26 @@ fun HomeScreen(
                         modifier = Modifier.testTag("home_user_name")
                     )
                 }
+                // Live Balance Pill in top bar (matches reference video)
+                Surface(
+                    onClick = onWithdrawClick,
+                    shape = RoundedCornerShape(999.dp),
+                    color = ObsidianSurface,
+                    border = BorderStroke(1.dp, VolcanoGold.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .padding(end = 4.dp)
+                        .testTag("home_top_balance_pill")
+                ) {
+                    Text(
+                        text = formatTaka(mainBalance),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = VolcanoGold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
                 if (isAdmin) {
                     Surface(
                         onClick = onAdminPanelClick,
@@ -174,7 +198,7 @@ fun HomeScreen(
                             .testTag("home_admin_panel_icon")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
@@ -182,12 +206,6 @@ fun HomeScreen(
                                 contentDescription = "Admin Panel",
                                 tint = Color(0xFF1A1200),
                                 modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "ADMIN",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = Color(0xFF1A1200)
                             )
                         }
                     }
@@ -400,6 +418,159 @@ fun HomeScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Share", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bold Share & Commission Banner (inspired by reference video)
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(VolcanoPurple, Color(0xFF7B2CBF), VolcanoGold.copy(alpha = 0.72f))
+                        )
+                    )
+                    .padding(16.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Share with friends & earn more commission",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = TextWhite
+                    )
+                    Text(
+                        text = "Invite your team using your referral link and unlock extra rewards on every payout.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextWhite.copy(alpha = 0.9f)
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = launchShare,
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = TextWhite,
+                                contentColor = Color(0xFF1A1025)
+                            ),
+                            modifier = Modifier.height(48.dp).testTag("home_banner_share_button")
+                        ) {
+                            Text("Share", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = onMyTeamClick,
+                            shape = RoundedCornerShape(999.dp),
+                            border = BorderStroke(1.dp, TextWhite.copy(alpha = 0.85f)),
+                            modifier = Modifier.height(48.dp).testTag("home_banner_team_button")
+                        ) {
+                            Text("My Team", color = TextWhite, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Daily WhatsApp Bonus Milestone Card (live Supabase progress)
+        item {
+            DailyWhatsAppBonusCard(
+                completedToday = completedTodayCount,
+                onStartTaskClick = onQuickWhatsAppClick,
+                modifier = Modifier.testTag("home_daily_bonus_card")
+            )
+        }
+
+        // Quick Task Rows: WhatsApp Task & SMS Earning (mirrors reference video)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = ObsidianSurface,
+                    border = BorderStroke(1.dp, WhatsAppGreen.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(WhatsAppGreen.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.Chat, contentDescription = null, tint = WhatsAppGreen, modifier = Modifier.size(24.dp))
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "WhatsApp Popular Task",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = TextWhite
+                            )
+                            Text(
+                                text = "Reward: ${formatTaka(whatsappTaskReward)} / approved link",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = VolcanoGold
+                            )
+                        }
+                        Button(
+                            onClick = onQuickWhatsAppClick,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen, contentColor = Color(0xFF041D0C)),
+                            modifier = Modifier.height(48.dp).testTag("home_quick_whatsapp_start")
+                        ) {
+                            Text("Start task", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = ObsidianSurface,
+                    border = BorderStroke(1.dp, BorderViolet.copy(alpha = 0.6f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(VolcanoPurple.copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.Sms, contentDescription = null, tint = VolcanoGold, modifier = Modifier.size(24.dp))
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "SMS Delivery Earning",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = TextWhite
+                            )
+                            Text(
+                                text = "Earn ${formatTaka(smsRewardRate)} / verified SMS",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = VolcanoPurpleBright
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onSmsEarningClick,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, VolcanoGold.copy(alpha = 0.7f)),
+                            modifier = Modifier.height(48.dp).testTag("home_quick_sms_start")
+                        ) {
+                            Text("Start task", color = VolcanoGold, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
