@@ -101,7 +101,7 @@ fun TakaBrandLogo(size: Dp = 40.dp) {
         contentAlignment = Alignment.Center
     ) {
         Image(
-            painter = painterResource(id = R.drawable.img_launcher_crest_1797738030997),
+            painter = painterResource(id = R.drawable.ic_taka_logo),
             contentDescription = "TAKA volcano logo",
             modifier = Modifier
                 .size(size)
